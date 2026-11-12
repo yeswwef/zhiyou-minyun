@@ -25,12 +25,12 @@ import type { SessionUser } from "@/lib/auth";
 
 const COMMUNITY_MENU = [
   { href: "/home", label: "首页", icon: MapPin },
-  { href: "/profile", label: "用户中心", icon: UserRound },
-  { href: "/home#ask", label: "AI文化问答", icon: MessageCircle },
-  { href: "/plan", label: "旅游行程规划", icon: Route },
+  { href: "/profile", label: "个人中心", icon: UserRound },
+  { href: "/home#ask", label: "AI 文化问答", icon: MessageCircle },
+  { href: "/plan", label: "AI 辅助行程规划", icon: Route },
   { href: "/resources", label: "文旅资源中心", icon: Map },
-  { href: "/recognition", label: "AI图片识景", icon: ScanLine },
-  { href: "/home#tickets", label: "票务预约", icon: Ticket },
+  { href: "/recognition", label: "AI 图像识景\n与讲解", icon: ScanLine },
+  { href: "/home#tickets", label: "票务中心", icon: Ticket },
   { href: "/help", label: "便民与应急", icon: ShieldCheck },
   { href: "/home#shop", label: "文旅商品购买", icon: ShoppingBag },
   { href: "/community", label: "文旅社区", icon: UsersRound, active: true },

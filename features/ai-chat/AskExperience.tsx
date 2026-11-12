@@ -199,7 +199,7 @@ export function AskExperience({ initialQuestion }: { initialQuestion: string }) 
       <div className={s.headerActions}><Globe2 size={16}/><button aria-pressed={zh} onClick={() => setLanguage("zh")}>中文</button><span>/</span><button aria-pressed={!zh} onClick={() => setLanguage("en")}>EN</button><Link href="/profile" aria-label={t("用户中心", "Profile")} className={s.avatar}><UserRound size={19}/></Link></div>
     </header>
     <aside className={s.sidebar} aria-label={t("功能与历史", "Navigation and history")}>
-      <nav><Link href="/home"><Home size={19}/>{t("首页", "Home")}</Link><Link href="/profile"><UserRound size={19}/>{t("用户中心", "Profile")}</Link><Link href="/ask" className={s.activeNav} aria-current="page"><MessageCircle size={19}/>{t("AI 文化问答", "Cultural assistant")}</Link><Link href="/resources"><Map size={19}/>{t("文旅资源中心", "Explore Fuzhou")}</Link><Link href="/tickets"><Ticket size={19}/>{t("票务预约", "Tickets")}</Link></nav>
+      <nav><Link href="/home"><Home size={19}/>{t("首页", "Home")}</Link><Link href="/profile"><UserRound size={19}/>{t("个人中心", "Profile")}</Link><Link href="/ask" className={s.activeNav} aria-current="page"><MessageCircle size={19}/>{t("AI 文化问答", "Cultural assistant")}</Link><Link href="/resources"><Map size={19}/>{t("文旅资源中心", "Explore Fuzhou")}</Link><Link href="/tickets"><Ticket size={19}/>{t("票务中心", "Tickets")}</Link></nav>
       <button className={s.newChat} onClick={newConversation}><Plus size={18}/>{t("新建对话", "New conversation")}</button>
       <div className={s.historyHeading}><span>{t("问答历史", "Conversations")}</span><small>{String(conversations.length).padStart(2, "0")}</small></div>
       <p className={s.historyHint}>{t("登录后保存 · 游客仅当前页面", "Saved when signed in · guests: this page only")}</p>
