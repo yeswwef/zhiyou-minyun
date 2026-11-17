@@ -1,0 +1,35 @@
+================================================================
+智游闽韵 · 项目修改记录
+================================================================
+规则：
+1. 每次改代码、配置、数据库结构、部署文件，都在本文件末尾追加，不覆盖历史。
+2. 一条记录至少包含：时间、类型、摘要、文件、原因、影响、验证。
+3. 类型：feat | fix | refactor | docs | chore | db | deploy
+4. 影响 AGENTS.md 所述结构/接口/环境变量/权限时，同一提交内同步更新 AGENTS.md。
+================================================================
+
+[2026-11-14 23:05] docs: 初始化项目级 AGENTS.md 与修改记录
+- 文件: AGENTS.md, 项目修改记录.log
+- 原因: 以代码为唯一事实来源，补充项目结构、数据模型、核心数据流、运行/环境变量、权限与维护约定；原 AGENTS.md 只有 next dev 自动生成的 Next.js 警告。
+- 影响: 仅文档，不修改业务代码、API、数据库结构或运行配置。
+- 依据: app/ 下 45 个 page.tsx、app/api/ 下 65 个 route.ts（92 个 HTTP 方法）、prisma/schema.prisma 的 26 个模型、lib/ 与 features/ 的实际实现。
+- 说明: README 中旧的“39 个页面/57 个 API”等统计已落后于当前代码，AGENTS.md 以当前代码快照为准；后续改动需更新两者差异。
+- 验证: 文档内容逐项对照源码路径；npm run typecheck 通过、npm run lint 通过；工作区仅 AGENTS.md 修改与 项目修改记录.log 新增，未改业务代码。
+
+[2026-11-15 22:55] fix: 平台治理三模块错误提示与演示账号修复
+- 文件: app/admin/(governance)/users/page.tsx, app/admin/(governance)/content/page.tsx, app/admin/(governance)/commerce/page.tsx, deploy/database/fix-demo-accounts.sql
+- 原因: 三页 fetch 只看 JSON、不看 response.ok；403/500 时把 rows/stats 置空，表现为“全部 0”。
+- 影响: 接口失败现在显示具体错误，不再伪装成空数据；SQL 将 demo_admin 恢复为 ADMIN/平台管理员、demo_ticket 恢复为 TICKET_ADMIN/景点管理员。
+- 验证: npm run typecheck、npm run lint、npm run build 均通过；新包 dist/next-build-adminfix-20261115.zip（44,052,567 字节）。
+
+[2026-11-16 13:48] fix: 修复退出登录跳转 localhost 与旧 /admin Cookie 导致的管理员接口 401
+- 文件: app/api/auth/logout/route.ts, app/api/auth/login/route.ts
+- 原因: 反代下 request.url 是内部 127.0.0.1:3000；旧 Cookie 可能带 Path=/admin，退出只清 Path=/
+- 影响: 退出按 X-Forwarded-Host/Proto 回到公网 /login；登出清理 / 与 /admin 两条 Cookie；登录按 X-Forwarded-Proto 决定 Secure 并清理旧 /admin Cookie
+- 验证: npm run typecheck；npm run build（84 路由）；生成 dist/next-build-authcookie-20261116.zip
+
+[2026-11-16 14:02] fix: 修正登录 Cookie 被 legacy /admin 删除头覆盖
+- 文件: app/api/auth/login/route.ts, app/api/auth/logout/route.ts
+- 原因: NextResponse.cookies.set 同名 Cookie 后写覆盖前写，登录只发出删除 /admin 的 Set-Cookie
+- 影响: 登录主 Cookie 用 cookies.set，legacy 删除改用 headers.append 原始 Set-Cookie；登出同时清理 / 与 /admin
+- 验证: npm run typecheck；npm run build 通过；包 dist/next-build-authcookie2-20261116.zip

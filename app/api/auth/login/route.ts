@@ -6,10 +6,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
   createSessionToken,
+  SESSION_COOKIE_LEGACY_NAMES,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
   verifyPassword,
 } from "@/lib/auth";
+
+/** 清掉历史同名 Cookie，避免旧 Path 覆盖或遮蔽新会话。 */
+function expireSessionCookies(response: NextResponse) {
+  for (const name of SESSION_COOKIE_LEGACY_NAMES) {
+    for (const path of ["/", "/admin"]) {
+      response.headers.append(
+        "Set-Cookie",
+        `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax`,
+      );
+    }
+  }
+  // 新名称理论上不会出现在 /admin，但顺手清理一次；绝不能删 / 下的主 Cookie。
+  response.headers.append(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Lax`,
+  );
+}
 
 /**
  * 提交或创建身份认证／登录注册数据，处理对应 POST 请求。
@@ -46,6 +64,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "账号身份与所选登录端不匹配" }, { status: 403 });
   }
 
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const secureCookie = forwardedProto ? forwardedProto === "https" : request.nextUrl.protocol === "https:";
   const response = NextResponse.json({
     ok: true,
     user: {
@@ -60,9 +80,10 @@ export async function POST(request: NextRequest) {
     value: createSessionToken(user.id),
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookie,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
+  expireSessionCookies(response);
   return response;
 }

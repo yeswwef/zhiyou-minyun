@@ -67,7 +67,7 @@ export function AdminSidebarNav({ role }: { role: "ADMIN" | "TICKET_ADMIN" }) {
             {group.items.map(({ href, label, description, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
-                <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+                <Link key={href} href={href} prefetch={false} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
                   <span className="admin-nav-icon"><Icon size={17} /></span>
                   <span><b>{label}</b><small>{description}</small></span>
                 </Link>

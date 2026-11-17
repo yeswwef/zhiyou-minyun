@@ -13,6 +13,7 @@ import type {
   CommunityResourceOption,
 } from "../types";
 import { resourceTypeLabel } from "../types";
+import { createClientId } from "@/lib/client-id";
 
 type ImageItem =
   | { id: string; kind: "existing"; url: string }
@@ -104,7 +105,7 @@ export function CommunityPostForm({
     setImages((current) => [
       ...current,
       ...candidates.map((file) => ({
-        id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+        id: `${file.name}-${file.lastModified}-${createClientId()}`,
         kind: "new" as const,
         file,
         url: URL.createObjectURL(file),

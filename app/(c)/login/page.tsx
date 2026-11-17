@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import { BrandMark } from "@/components/BrandMark";
 
 type Mode = "login" | "register";
@@ -40,7 +40,7 @@ function nextPath() {
  * 接口协作：/api/auth/me、/api/auth/login、/api/auth/register。
  */
 export default function LoginPage() {
-  const router = useRouter();
+
   const [mode, setMode] = useState<Mode>("login");
   const [endpoint, setEndpoint] = useState<Endpoint>("guest");
   const [regRole, setRegRole] = useState<"C" | "B">("C");
@@ -66,13 +66,13 @@ export default function LoginPage() {
             : requestedEndpoint === "merchant" ? "B" : "C";
         if (payload.user?.role === expectedRole) {
           const endpointHome = ENDPOINTS.find((item) => item.value === requestedEndpoint)!.href;
-          router.replace(nextPath() ?? endpointHome);
+          window.location.replace(nextPath() ?? endpointHome);
         } else if (payload.user) {
           setError("当前浏览器已登录其他身份，请输入对应端账号重新登录");
         }
       })
       .catch(() => {});
-  }, [router]);
+  }, []);
 
   /**
    * 清空表单输入和提示，恢复初始状态。
@@ -115,8 +115,7 @@ export default function LoginPage() {
 
     if (response.ok) {
       const afterRegister = regRole === "B" ? "/b/dashboard" : "/home";
-      router.replace(nextPath() ?? (isLogin ? targetHref : afterRegister));
-      router.refresh();
+      window.location.replace(nextPath() ?? (isLogin ? targetHref : afterRegister));
     } else {
       setError(payload.error ?? "操作失败，请重试");
     }

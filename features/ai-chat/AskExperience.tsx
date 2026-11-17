@@ -15,6 +15,7 @@ import { answerParagraph, retrievalSummary } from "./presentation";
 import { WebSources } from "./WebSources";
 import { AnswerContent } from "./AnswerContent";
 import { readSse } from "@/features/rag/stream";
+import { createClientId } from "@/lib/client-id";
 
 /**
  * 管理整个问答交互，包括会话切换、发送问题、流式事件、来源定位和反馈。
@@ -96,7 +97,7 @@ export function AskExperience({ initialQuestion }: { initialQuestion: string }) 
         try {
           const answer: RagAnswer = JSON.parse(message.content);
           if (!answer.mode || !Array.isArray(answer.sections) || !Array.isArray(answer.sources) || !answer.trace) continue;
-          turns.push({ id: crypto.randomUUID(), question, answer, requestId: message.citations?.requestId });
+          turns.push({ id: createClientId(), question, answer, requestId: message.citations?.requestId });
         } catch { /* Legacy plain-text messages do not use the RAG response schema. */ }
       }
       setConversations((items) => items.map((c) => c.id === id ? { ...c, turns } : c));
@@ -109,7 +110,7 @@ export function AskExperience({ initialQuestion }: { initialQuestion: string }) 
    */
   function newConversation() {
     if (inFlight.current) return;
-    const id = crypto.randomUUID();
+    const id = createClientId();
     setConversations((items) => [{ id, title: t("新对话", "New conversation"), turns: [] }, ...items]);
     switchConversation(id); input.current?.focus();
   }
@@ -151,7 +152,7 @@ export function AskExperience({ initialQuestion }: { initialQuestion: string }) 
       const completed = data;
       // Request-completion timestamp, not a render-time calculation.
       // eslint-disable-next-line react-hooks/purity
-      const turn: Turn = { id: crypto.randomUUID(), question: text, answer: data.answer, requestId: data.requestId, durationMs: performance.now() - startedAt };
+      const turn: Turn = { id: createClientId(), question: text, answer: data.answer, requestId: data.requestId, durationMs: performance.now() - startedAt };
       setConversations((items) => items.map((item) => item.id === activeId ? { ...item, sessionId: completed.sessionId || item.sessionId,
         title: item.turns.length ? item.title : text, turns: [...item.turns, turn] } : item));
       setDraft(""); setSelection({ turnId: turn.id, sourceId: "1" });

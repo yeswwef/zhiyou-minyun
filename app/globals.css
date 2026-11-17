@@ -971,6 +971,9 @@ textarea {
 .admin-account > span small { margin-top: 2px; color: #9b938a; font-size: 9.9px; }
 .admin-account > a { margin-left: 7px; display: inline-flex; align-items: center; gap: 5px; color: #8a8178; text-decoration: none; font-size: 12.1px; }
 .admin-account > a:hover { color: #bd4838; }
+.admin-account > button.admin-logout { margin-left: 7px; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: #8a8178; font: inherit; font-size: 12.1px; cursor: pointer; }
+.admin-account > button.admin-logout:hover { color: #bd4838; }
+.admin-account > button.admin-logout:disabled { opacity: .55; cursor: wait; }
 .admin-workspace { position: relative; min-height: calc(100vh - 72px); overflow: hidden; padding: 30px 34px 70px; background: #f7f2e9; }
 .admin-workspace::before { content: ""; position: fixed; z-index: 0; inset: 72px 0 0 258px; pointer-events: none; opacity: .042; background-image: url('/images/sanfangqixiang.jpg'); background-repeat: no-repeat; background-position: right -160px bottom -90px; background-size: 760px auto; filter: grayscale(1) sepia(.4); }
 .admin-workspace::after { content: ""; position: absolute; z-index: 0; left: 5%; top: 72px; width: 180px; height: 180px; border: 1px solid rgba(185,71,54,.09); border-radius: 50%; box-shadow: 0 0 0 24px rgba(185,71,54,.025), 0 0 0 48px rgba(185,71,54,.018); pointer-events: none; }

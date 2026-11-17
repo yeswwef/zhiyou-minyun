@@ -42,13 +42,30 @@ export default function AdminUsersPage() {
       const search = new URLSearchParams();
       if (query.trim()) search.set("q", query.trim());
       if (role !== "ALL") search.set("role", role);
-      fetch(`/api/admin/users?${search.toString()}`, { signal: controller.signal })
-        .then((response) => response.json())
-        .then((payload) => {
-          setRows(payload.data ?? []);
-          setStats(payload.stats ?? { C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
-          setTotal(payload.total ?? 0);
-          setSelfId(payload.selfId ?? "");
+      fetch(`/api/admin/users?${search.toString()}`, {
+        signal: controller.signal,
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then(async (response) => {
+          const payload = await response.json().catch(() => null);
+          if (response.status === 401) {
+            window.location.replace(`/login?endpoint=admin&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+            return;
+          }
+          if (!response.ok) {
+            setRows([]);
+            setStats({ C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
+            setTotal(0);
+            setSelfId("");
+            setMessage(payload?.error ?? `加载账号失败（HTTP ${response.status}）`);
+            return;
+          }
+          setMessage("");
+          setRows(payload?.data ?? []);
+          setStats(payload?.stats ?? { C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
+          setTotal(payload?.total ?? 0);
+          setSelfId(payload?.selfId ?? "");
         })
         .catch(() => {});
     }, 180);

@@ -40,13 +40,30 @@ export default function AdminCommercePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/admin/commerce", { signal: controller.signal })
-      .then((response) => response.json())
-      .then((payload) => {
-        setMerchants(payload.merchants ?? []);
-        setProducts(payload.products ?? []);
-        setOrders(payload.orders ?? []);
-        setStats(payload.stats ?? { merchants: 0, products: 0, orders: 0, paidOrders: 0, revenue: 0 });
+    fetch("/api/admin/commerce", {
+      signal: controller.signal,
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        if (response.status === 401) {
+          window.location.replace(`/login?endpoint=admin&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+          return;
+        }
+        if (!response.ok) {
+          setMerchants([]);
+          setProducts([]);
+          setOrders([]);
+          setStats({ merchants: 0, products: 0, orders: 0, paidOrders: 0, revenue: 0 });
+          setMessage(payload?.error ?? `加载交易数据失败（HTTP ${response.status}）`);
+          return;
+        }
+        setMessage("");
+        setMerchants(payload?.merchants ?? []);
+        setProducts(payload?.products ?? []);
+        setOrders(payload?.orders ?? []);
+        setStats(payload?.stats ?? { merchants: 0, products: 0, orders: 0, paidOrders: 0, revenue: 0 });
       })
       .catch(() => {});
     return () => controller.abort();

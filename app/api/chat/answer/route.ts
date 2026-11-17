@@ -51,9 +51,10 @@ async function handleRequest(req: NextRequest) {
     return NextResponse.json({ error: "问题或筛选条件不合法" }, { status: 400 });
   let user: Awaited<ReturnType<typeof getSessionUser>>;
   try { user = await getSessionUser(); } catch { return NextResponse.json({ error: "登录服务不可用，请稍后重试" }, { status: 503 }); }
-  // Anonymous use is local-development only; all production calls require an authenticated user.
-  if (!user && (process.env.NODE_ENV === "production" || body.sessionId)) return NextResponse.json({ error: "请先登录" }, { status: 401 });
-  const release = acquire(user?.id ?? "development-guests");
+  // Anonymous guests may ask one-off questions; only saved-session history requires login.
+  if (!user && body.sessionId) return NextResponse.json({ error: "请先登录" }, { status: 401 });
+  const guestAddress = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  const release = acquire(user?.id ?? `guest:${guestAddress}`);
   if (!release) return NextResponse.json({ error: "提问过于频繁，请稍后重试" }, { status: 429, headers: { "Retry-After": "60" } });
   // 取消浏览器响应时中止联网请求，避免页面关闭后仍继续消耗搜索额度。
   const cancellation = new AbortController();

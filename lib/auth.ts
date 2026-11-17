@@ -11,7 +11,12 @@ import {
 } from "node:crypto";
 import { prisma } from "./db";
 
-export const SESSION_COOKIE_NAME = "zhiyou_session";
+/**
+ * 会话 Cookie 使用 v2 名称，彻底避开历史版本可能残留在 `/admin` 等路径下的
+ * 同名 Cookie。旧名称只用于登录/退出时主动清理，不再读取。
+ */
+export const SESSION_COOKIE_NAME = "zhiyou_session_v2";
+export const SESSION_COOKIE_LEGACY_NAMES = ["zhiyou_session"] as const;
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 天
 
 /**

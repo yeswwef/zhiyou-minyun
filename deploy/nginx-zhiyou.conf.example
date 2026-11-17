@@ -1,0 +1,33 @@
+# 智游闽韵 · Nginx 反向代理示例
+# 宝塔：网站 → 站点 → 配置文件，替换 server_name 后粘贴到 server {} 内。
+# 不要直接把 3000 暴露到公网，只让 Nginx 访问 127.0.0.1:3000。
+
+server {
+    listen 80;
+    server_name your-domain.com;
+
+    # 图片识景单张限制 6MB，这里留出表单余量
+    client_max_body_size 12m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # AI 问答使用 SSE 流式输出，必须关闭缓冲
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding on;
+
+        # 大模型/识景/联网检索可能超过 60 秒
+        proxy_connect_timeout 60s;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}

@@ -46,12 +46,28 @@ export default function AdminContentPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/admin/content", { signal: controller.signal })
-      .then((response) => response.json())
-      .then((payload) => {
-        setPosts(payload.posts ?? []);
-        setResources(payload.resources ?? []);
-        setStats(payload.stats ?? { posts: 0, hidden: 0, resources: 0, featured: 0 });
+    fetch("/api/admin/content", {
+      signal: controller.signal,
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        if (response.status === 401) {
+          window.location.replace(`/login?endpoint=admin&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+          return;
+        }
+        if (!response.ok) {
+          setPosts([]);
+          setResources([]);
+          setStats({ posts: 0, hidden: 0, resources: 0, featured: 0 });
+          setMessage(payload?.error ?? `加载内容失败（HTTP ${response.status}）`);
+          return;
+        }
+        setMessage("");
+        setPosts(payload?.posts ?? []);
+        setResources(payload?.resources ?? []);
+        setStats(payload?.stats ?? { posts: 0, hidden: 0, resources: 0, featured: 0 });
       })
       .catch(() => {});
     return () => controller.abort();

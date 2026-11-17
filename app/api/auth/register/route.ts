@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import {
   createSessionToken,
   hashPassword,
+  SESSION_COOKIE_LEGACY_NAMES,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
 } from "@/lib/auth";
@@ -68,15 +69,25 @@ export async function POST(request: NextRequest) {
     select: { id: true, username: true, nickname: true, role: true },
   });
 
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const secureCookie = forwardedProto ? forwardedProto === "https" : request.nextUrl.protocol === "https:";
   const response = NextResponse.json({ ok: true, user });
   response.cookies.set({
     name: SESSION_COOKIE_NAME,
     value: createSessionToken(user.id),
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookie,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
+  for (const name of SESSION_COOKIE_LEGACY_NAMES) {
+    for (const path of ["/", "/admin"]) {
+      response.headers.append(
+        "Set-Cookie",
+        `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax`,
+      );
+    }
+  }
   return response;
 }

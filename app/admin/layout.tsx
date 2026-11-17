@@ -4,8 +4,9 @@
  */
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Bell, LogOut, ShieldCheck } from "lucide-react";
+import { Bell, ShieldCheck } from "lucide-react";
 import { PageTransition } from "@/components/motion/PageTransition";
+import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 import { BrandMark } from "@/components/BrandMark";
 import { getSessionUser } from "@/lib/auth";
@@ -49,7 +50,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {isTicket && (
               <Link href="/admin/emergency" className="admin-bell" aria-label="查看待处理应急工单" title={pendingEmergency ? `${pendingEmergency} 条待处理应急工单` : "暂无待处理工单"}><Bell size={17}/>{pendingEmergency > 0 && <i />}</Link>
             )}
-            <span className="admin-avatar">{isTicket ? "景" : "管"}</span><span><b>{user.nickname||user.username}</b><small>{isTicket ? "景点管理员" : "平台管理员"}</small></span><Link href="/api/auth/logout"><LogOut size={15}/>退出</Link>
+            <span className="admin-avatar">{isTicket ? "景" : "管"}</span><span><b>{user.nickname||user.username}</b><small>{isTicket ? "景点管理员" : "平台管理员"}</small></span><AdminLogoutButton />
           </div>
         </header>
         <main className="admin-workspace"><div className="admin-watermark" aria-hidden="true">{isTicket ? "景" : "福"}</div><PageTransition>{children}</PageTransition></main>
