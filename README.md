@@ -54,7 +54,6 @@
 | `/admin/content` | 内容治理 |
 | `/admin/commerce` | 商城与交易治理 |
 | `/admin/ai` | AI 能力与知识库配置 |
-| `/admin/settings` | 平台设置 |
 
 ### 景点服务端（TICKET_ADMIN）
 

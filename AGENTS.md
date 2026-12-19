@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 > 本文件面向接手本仓库的开发者/代理。**代码是唯一事实来源**；README、docs 与历史文档可能落后于实现，遇到冲突以 `app/`、`features/`、`lib/`、`prisma/` 的实际代码为准。
 >
-> 当前快照（2026-12-19）：45 个 `page.tsx`、68 个 `app/api/**/route.ts`（95 个 HTTP 方法）、28 个 Prisma 模型、10 个 `features/*` 业务模块。
+> 当前快照（2026-12-19）：44 个 `page.tsx`、68 个 `app/api/**/route.ts`（95 个 HTTP 方法）、28 个 Prisma 模型、10 个 `features/*` 业务模块。
 > 2026-12-19 已合并队友的商品评价、退款、商户入驻审核、内容审核与平台审计日志；本地 A 方案 UI、登录视频背景与认证修复保留。
 > 任何业务代码变更后，必须在根目录 `项目修改记录.log` 追加记录，并同步更新本文件中受影响的结构/接口说明。
 
@@ -26,7 +26,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|---|
 | 游客端 | `C` | `/home`、`/resources`、`/ask`、`/plan`、`/recognition`、`/tickets`、`/shop`、`/learn`、`/community`、`/help`、`/profile` | 资源检索、AI 问答、图片识景、行程规划/分享、票务预约、商城、非遗课程、社区、便民应急、商品评价/退款申请 |
 | 商户端 | `B` | `/b/dashboard` 等 | 经营看板、商品/订单/核销、退款处理、入驻资料、非遗工作室、体验课与报名 |
-| 平台治理端 | `ADMIN` | `/admin/dashboard` 等 | 用户/内容/商品订单治理、商户入驻审核、评价/退款审核、平台审计、AI 运营观察、平台设置、票务总览 |
+| 平台治理端 | `ADMIN` | `/admin/dashboard` 等 | 用户/内容/商品订单治理、商户入驻审核、评价/退款审核、平台审计、AI 运营观察、票务总览 |
 | 景点服务端 | `TICKET_ADMIN` | `/admin/tickets` 等 | 场馆、票务项目、场次库存、预约核销、应急工单 |
 
 演示账号（仅演示，上线前必须改密）：统一密码 `demo123456`；游客 `demo_buyer_chen`、`demo_buyer_lin`、`demo_buyer_su`，商户 `demo_merchant`，平台管理员 `demo_admin`，景点管理员 `demo_ticket`。社区演示另有 `demo_lin`、`demo_arong`。
@@ -60,7 +60,7 @@ app/
     tickets/ shop/ learn/ community/ profile/ login/ feature/
   b/                         商户端（client shell + 5 个页面）
   admin/
-    (governance)/            ADMIN：dashboard/users/content/commerce/ai/settings
+    (governance)/            ADMIN：dashboard/users/content/commerce/ai
     (service)/               TICKET_ADMIN：tickets/bookings/emergency
   api/                       68 个 route.ts，见第 8 节
 features/                    领域组件与前端逻辑（10 个模块）
@@ -83,7 +83,7 @@ docs/                        数据库、RAG、源码导航文档
 deploy/                      宝塔部署模板与说明
 ```
 
-### 3.1 页面职责（45 个）
+### 3.1 页面职责（44 个）
 
 **游客端（C）**
 
@@ -108,7 +108,7 @@ deploy/                      宝塔部署模板与说明
 
 **商户端（B）**：`/b/dashboard`、`/b/products`、`/b/orders`、`/b/studio`、`/b/settings`。
 
-**平台治理（ADMIN）**：`/admin/dashboard`、`/admin/users`、`/admin/content`、`/admin/commerce`、`/admin/ai`、`/admin/settings`。
+**平台治理（ADMIN）**：`/admin/dashboard`、`/admin/users`、`/admin/content`、`/admin/commerce`、`/admin/ai`。
 
 **景点服务（TICKET_ADMIN）**：`/admin/tickets`、`/admin/bookings`、`/admin/emergency`。
 
@@ -285,11 +285,10 @@ npm run rag:test
 
 ### 7.9 管理端
 
-- `/admin/dashboard`、`/admin/settings` 为 SSR 直查；其余治理页 fetch `/api/admin/*`，写后 `revalidatePath`。
+- `/admin/dashboard` 为 SSR 直查；其余治理页 fetch `/api/admin/*`，写后 `revalidatePath`。
 - ADMIN 路由：`admin/{ai,commerce,content,users}`；TICKET_ADMIN 路由：`admin/{venues,tickets*,bookings*,emergency}`。
 - `/admin/emergency` 同时保留平台治理入口与景点服务入口；平台管理员可查看协同应急工单。
 - 管理员审核操作写 `AuditLog`；`/admin/users` 支持商户入驻审核，`/admin/commerce` 支持评价隐藏与退款审核。
-- `/admin/settings` 不展示密钥；只展示库表计数、RAG 索引文件与模型就绪状态。
 
 ---
 
