@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/roles";
+import { writeAudit } from "@/lib/audit";
 
 /** 查询社区帖子与文旅资源，供内容治理页统一展示。 */
 export async function GET(req: NextRequest) {
@@ -51,6 +52,7 @@ export async function GET(req: NextRequest) {
       hidden: posts.filter((post) => post.status === "HIDDEN").length,
       resources: resources.length,
       featured: resources.filter((resource) => resource.recommendationWeight > 0).length,
+      offline: resources.filter((resource) => !resource.visible).length,
     },
   });
 }
@@ -73,22 +75,38 @@ export async function PATCH(req: NextRequest) {
     const post = await prisma.communityPost.update({
       where: { id },
       data: { status: action === "hide" ? "HIDDEN" : "PUBLISHED" },
-      select: { id: true, status: true },
+      select: { id: true, status: true, title: true },
     });
     revalidatePath("/community");
     revalidatePath(`/community/${id}`);
     revalidatePath("/admin/content");
+    await writeAudit(guard.userId, action === "hide" ? "post.hide" : "post.publish", "社区内容", id,
+      `${action === "hide" ? "隐藏" : "恢复"}《${post.title}》`);
     return NextResponse.json({ ok: true, data: post });
   }
 
-  if (action !== "feature" && action !== "unfeature") return NextResponse.json({ ok: false, error: "不支持的资源操作" }, { status: 400 });
+  if (!["feature", "unfeature", "hide", "show"].includes(action)) {
+    return NextResponse.json({ ok: false, error: "不支持的资源操作" }, { status: 400 });
+  }
   const resource = await prisma.resource.update({
     where: { id },
-    data: { recommendationWeight: action === "feature" ? 100 : 0 },
-    select: { id: true, recommendationWeight: true },
+    data:
+      action === "feature" ? { recommendationWeight: 100 }
+        : action === "unfeature" ? { recommendationWeight: 0 }
+          : action === "hide" ? { visible: false }
+            : { visible: true },
+    select: { id: true, recommendationWeight: true, visible: true, slug: true, title: true },
   });
   revalidatePath("/home");
   revalidatePath("/resources");
+  revalidatePath(`/resources/${resource.slug}`);
   revalidatePath("/admin/content");
+  const actionLabel: Record<string, string> = {
+    feature: "resource.feature", unfeature: "resource.unfeature", hide: "resource.hide", show: "resource.show",
+  };
+  const detailLabel: Record<string, string> = {
+    feature: "加入首页推荐", unfeature: "取消首页推荐", hide: "下线资源", show: "重新上线资源",
+  };
+  await writeAudit(guard.userId, actionLabel[action], "文旅资源", id, `${detailLabel[action]}：${resource.title}`);
   return NextResponse.json({ ok: true, data: resource });
 }

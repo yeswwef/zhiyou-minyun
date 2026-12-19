@@ -17,8 +17,15 @@ import {
   type ProductDto,
 } from "@/features/merchant/types";
 
-const PURCHASE_NOTES: Record<string, string[]> = {
-  HOMESTAY: [
+type ReviewItem = {
+  id: string;
+  rating: number;
+  content: string;
+  createdAt: string;
+  user: { id: string; username: string; nickname: string | null };
+};
+
+const PURCHASE_NOTES: Record<string, string[]> = {  HOMESTAY: [
     "入住前一天 18:00 前可免费取消，之后取消收取首晚房费。",
     "到店出示订单核销码办理入住，需携带有效身份证件。",
     "含双早；加床与宠物政策以商户现场说明为准。",
@@ -58,15 +65,24 @@ export default function ShopProductPage() {
   const [contact, setContact] = useState("");
   const [remark, setRemark] = useState("");
   const [order, setOrder] = useState<OrderDto | null>(null);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewStats, setReviewStats] = useState({ count: 0, average: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     fetch(`/api/shop/products/${params.id}`)
       .then(async (response) => {
-        const payload = (await response.json()) as { item?: ProductDto; error?: string };
+        const payload = (await response.json()) as {
+          item?: ProductDto;
+          reviews?: ReviewItem[];
+          reviewStats?: { count: number; average: number };
+          error?: string;
+        };
         if (!response.ok) throw new Error(payload.error ?? "加载失败");
         setProduct(payload.item ?? null);
+        setReviews(payload.reviews ?? []);
+        setReviewStats(payload.reviewStats ?? { count: 0, average: 0 });
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
@@ -192,6 +208,36 @@ export default function ShopProductPage() {
                     </li>
                   ))}
                 </ul>
+              </section>
+
+              <section>
+                <p className="section-kicker">REVIEWS</p>
+                <h2>
+                  用户评价
+                  {reviewStats.count > 0 && (
+                    <span className="ml-2 text-sm font-normal text-stone-500">
+                      平均 {reviewStats.average.toFixed(1)} 分 · {reviewStats.count} 条
+                    </span>
+                  )}
+                </h2>
+                {reviews.length ? (
+                  <div className="mt-3 space-y-3">
+                    {reviews.map((review) => (
+                      <div key={review.id} className="rounded-lg border border-stone-200 bg-white p-3 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-stone-500">{review.user.nickname || review.user.username}</span>
+                          <span className="text-xs text-amber-500">
+                            {"★".repeat(review.rating)}
+                            <span className="text-stone-300">{"☆".repeat(5 - review.rating)}</span>
+                          </span>
+                        </div>
+                        <p className="mt-2 leading-6 text-stone-600">{review.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-stone-400">还没有评价，完成订单后可在这里留下你的体验。</p>
+                )}
               </section>
 
               <section>

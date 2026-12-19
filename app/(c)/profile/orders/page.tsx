@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ORDER_STATUS_LABELS, formatPrice, type OrderDto } from "@/features/merchant/types";
+import { REFUND_STATUS_LABELS, formatPrice, orderStatusLabel, type OrderDto } from "@/features/merchant/types";
 
 const STATUS_TONE: Record<OrderDto["status"], string> = {
   PENDING: "text-earth",
@@ -23,6 +23,11 @@ export default function MyOrdersPage() {
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(true);
+  const [reviewFor, setReviewFor] = useState<OrderDto | null>(null);
+  const [rating, setRating] = useState(5);
+  const [content, setContent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
 
   /**
    * 重新读取本页展示的数据并更新状态。
@@ -55,6 +60,41 @@ export default function MyOrdersPage() {
     load();
   }
 
+  /** 申请退款：仅已支付且未核销的订单可申请。 */
+  async function applyRefund(order: OrderDto) {
+    if (!window.confirm("确认申请退款？商户同意后退款并取消订单。")) return;
+    const response = await fetch(`/api/orders/${order.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "refund" }),
+    });
+    const payload = await response.json();
+    setMessage(payload.error ?? "退款申请已提交，等待商户处理");
+    load();
+  }
+
+  /** 提交订单评价：1-5 星 + 文字。 */
+  async function submitReview() {
+    if (!reviewFor) return;
+    setBusy(true);
+    const response = await fetch(`/api/orders/${reviewFor.id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating, content }),
+    });
+    const payload = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setMessage(payload.error ?? "评价失败");
+      return;
+    }
+    setMessage("评价已提交，感谢你的反馈");
+    setReviewFor(null);
+    setContent("");
+    setRating(5);
+    load();
+  }
+
   return (
     <>
       <div className="profile-page-head">
@@ -68,6 +108,9 @@ export default function MyOrdersPage() {
       </div>
 
       <div className="profile-page-body">
+        {message && (
+          <p className="mb-3 rounded border border-stone-200 bg-white px-3 py-2 text-xs text-stone-600">{message}</p>
+        )}
         {loading ? (
           <div className="profile-empty">正在加载订单……</div>
         ) : !loggedIn ? (
@@ -98,7 +141,12 @@ export default function MyOrdersPage() {
                   {order.product.unit ?? ""} · {formatPrice(order.amount)}
                 </div>
                 <div className={`text-xs ${STATUS_TONE[order.status]}`}>
-                  {ORDER_STATUS_LABELS[order.status]}
+                  {orderStatusLabel(order)}
+                  {order.refundStatus !== "NONE" && order.refundStatus !== "APPROVED" && (
+                    <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700">
+                      {REFUND_STATUS_LABELS[order.refundStatus]}
+                    </span>
+                  )}
                 </div>
                 {order.status === "PAID" && (
                   <div className="rounded bg-brand-soft px-2 py-1 text-xs text-brand">
@@ -119,7 +167,29 @@ export default function MyOrdersPage() {
                       </button>
                     </>
                   )}
+                  {order.status === "PAID" && order.refundStatus === "NONE" && (
+                    <button className="btn-ghost py-1.5 text-xs" onClick={() => applyRefund(order)}>
+                      申请退款
+                    </button>
+                  )}
+                  {(order.status === "PAID" || order.status === "VERIFIED") && !order.review && (
+                    <button
+                      className="btn-ghost py-1.5 text-xs"
+                      onClick={() => { setReviewFor(order); setRating(5); setContent(""); setMessage(""); }}
+                    >
+                      评价
+                    </button>
+                  )}
                 </div>
+                {order.review && (
+                  <div className="w-full rounded bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                    <span className="text-amber-500">
+                      {"★".repeat(order.review.rating)}
+                      <span className="text-stone-300">{"☆".repeat(5 - order.review.rating)}</span>
+                    </span>
+                    <span className="ml-2">{order.review.content}</span>
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -127,6 +197,44 @@ export default function MyOrdersPage() {
           <div className="profile-empty">还没有订单，去商城看看有什么喜欢的吧。</div>
         )}
       </div>
+
+      {reviewFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <h2 className="text-base font-semibold">评价「{reviewFor.product.title}」</h2>
+            <p className="mt-1 text-xs text-stone-500">你的评价会展示在商品详情页，帮助其他游客。</p>
+            <div className="mt-4 flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-label={`${value} 星`}
+                  onClick={() => setRating(value)}
+                  className={`text-2xl leading-none ${value <= rating ? "text-amber-500" : "text-stone-300"}`}
+                >
+                  ★
+                </button>
+              ))}
+              <span className="ml-2 text-xs text-stone-500">{rating} 星</span>
+            </div>
+            <textarea
+              className="mt-4 h-24 w-full resize-none rounded-lg border border-stone-200 p-3 text-sm outline-none focus:border-brand"
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              placeholder="说说这次购买体验……"
+              maxLength={500}
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button className="btn-ghost py-1.5 text-xs" onClick={() => setReviewFor(null)} disabled={busy}>
+                取消
+              </button>
+              <button className="btn py-1.5 text-xs" onClick={submitReview} disabled={busy || content.trim().length < 2}>
+                {busy ? "提交中……" : "提交评价"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

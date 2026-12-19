@@ -62,6 +62,7 @@ export const orderInclude = {
   product: { select: { id: true, title: true, image: true, unit: true } },
   merchant: merchantSelect,
   buyer: buyerSelect,
+  review: { include: { user: buyerSelect } },
 } satisfies Prisma.OrderInclude;
 
 export type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -82,6 +83,18 @@ export function toOrderDto(order: OrderRecord): OrderDto {
     remark: order.remark,
     paidAt: order.paidAt?.toISOString() ?? null,
     verifiedAt: order.verifiedAt?.toISOString() ?? null,
+    refundStatus: (order.refundStatus as OrderDto["refundStatus"]) ?? "NONE",
+    refundReason: order.refundReason,
+    refundedAt: order.refundedAt?.toISOString() ?? null,
+    review: order.review
+      ? {
+          id: order.review.id,
+          rating: order.review.rating,
+          content: order.review.content,
+          createdAt: order.review.createdAt.toISOString(),
+          user: order.review.user,
+        }
+      : null,
     createdAt: order.createdAt.toISOString(),
     product: order.product,
     merchant: order.merchant,
@@ -102,6 +115,10 @@ export function toMerchantOrderDto(order: OrderRecord): MerchantOrderDto {
     remark: dto.remark,
     paidAt: dto.paidAt,
     verifiedAt: dto.verifiedAt,
+    refundStatus: dto.refundStatus,
+    refundReason: dto.refundReason,
+    refundedAt: dto.refundedAt,
+    review: dto.review,
     createdAt: dto.createdAt,
     product: dto.product,
     merchant: dto.merchant,

@@ -38,6 +38,7 @@ export async function buildCommunitySearchWhere(
   );
 
   const resources = await prisma.resource.findMany({
+    where: { visible: true },
     select: { id: true, title: true },
   });
   const matchedResourceIds = resources

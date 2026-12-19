@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
       ? category
       : undefined) as "SCENIC" | "ICH" | "FOOD" | undefined;
   const where = {
+    visible: true,
     ...(type ? { type } : {}),
     ...(keyword
       ? {

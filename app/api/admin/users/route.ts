@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/roles";
+import { writeAudit } from "@/lib/audit";
 
 const ROLES = ["C", "B", "ADMIN", "TICKET_ADMIN"] as const;
 type AdminRole = (typeof ROLES)[number];
@@ -52,19 +53,19 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, data, total, stats, selfId: guard.userId });
 }
 
-/** 调整用户角色，或注销/恢复其他端账号。 */
+/** 注销或恢复其他端账号；账号角色创建后不可变更。 */
 export async function PATCH(req: NextRequest) {
   const guard = await guardAdmin();
   if (!guard.ok) return guard.response;
 
-  let body: { id?: unknown; role?: unknown; action?: unknown };
+  let body: { id?: unknown; action?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400 }); }
 
   const id = typeof body.id === "string" ? body.id : "";
-  const role = typeof body.role === "string" && ROLES.includes(body.role as AdminRole) ? (body.role as AdminRole) : null;
   const action = body.action === "disable" || body.action === "enable" ? body.action : null;
   if (!id) return NextResponse.json({ ok: false, error: "用户不合法" }, { status: 400 });
   if (id === guard.userId) return NextResponse.json({ ok: false, error: "不能操作自己的账号" }, { status: 400 });
+  if (!action) return NextResponse.json({ ok: false, error: "账号角色创建后不可变更，仅支持注销或恢复账号" }, { status: 400 });
 
   const target = await prisma.user.findUnique({
     where: { id },
@@ -75,30 +76,40 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "平台管理员账号不能在此调整或注销" }, { status: 400 });
   }
 
-  if (action) {
-    const data = await prisma.user.update({
-      where: { id },
-      data: { disabledAt: action === "disable" ? new Date() : null },
-      select: userSelect,
+  if (action === "disable" && target.role === "B") {
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({ where: { id }, data: { disabledAt: new Date() }, select: userSelect });
+      const products = await tx.product.updateMany({ where: { merchantId: id, status: "PUBLISHED" }, data: { status: "DRAFT" } });
+      const classes = await tx.experienceClass.updateMany({ where: { merchantId: id, status: "PUBLISHED" }, data: { status: "DRAFT" } });
+      return { user, products: products.count, classes: classes.count };
     });
     revalidatePath("/admin/users");
     revalidatePath("/admin/commerce");
-    return NextResponse.json({ ok: true, data });
+    revalidatePath("/shop");
+    revalidatePath("/learn");
+    revalidatePath("/b/dashboard");
+    await writeAudit(guard.userId, "user.disable", "用户", id,
+      `注销商户 ${target.nickname || target.username}，自动下架 ${result.products} 件商品、${result.classes} 门课程`);
+    return NextResponse.json({
+      ok: true,
+      data: result.user,
+      drafted: { products: result.products, classes: result.classes },
+      message: `已注销账号并自动下架 ${result.products} 件商品、${result.classes} 门课程`,
+    });
   }
-
-  if (!role) return NextResponse.json({ ok: false, error: "角色不合法" }, { status: 400 });
 
   const data = await prisma.user.update({
     where: { id },
-    data: {
-      role,
-      // 新商户若没有店铺名，用昵称/账号补一个可编辑的默认值。
-      ...(role === "B" && !target.merchantName ? { merchantName: target.nickname || target.username } : {}),
-    },
+    data: { disabledAt: action === "disable" ? new Date() : null },
     select: userSelect,
   });
-
   revalidatePath("/admin/users");
   revalidatePath("/admin/commerce");
-  return NextResponse.json({ ok: true, data });
+  await writeAudit(guard.userId, action === "disable" ? "user.disable" : "user.enable", "用户", id,
+    `${action === "disable" ? "注销" : "恢复"}账号 ${target.nickname || target.username}`);
+  return NextResponse.json({
+    ok: true,
+    data,
+    message: action === "enable" && target.role === "B" ? "已恢复账号，原已下架的商品与课程需商户重新上架" : undefined,
+  });
 }

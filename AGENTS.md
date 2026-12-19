@@ -12,7 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 > 本文件面向接手本仓库的开发者/代理。**代码是唯一事实来源**；README、docs 与历史文档可能落后于实现，遇到冲突以 `app/`、`features/`、`lib/`、`prisma/` 的实际代码为准。
 >
-> 当前快照（2026-11-14）：45 个 `page.tsx`、65 个 `app/api/**/route.ts`（92 个 HTTP 方法）、26 个 Prisma 模型、10 个 `features/*` 业务模块。
+> 当前快照（2026-12-19）：45 个 `page.tsx`、68 个 `app/api/**/route.ts`（95 个 HTTP 方法）、28 个 Prisma 模型、10 个 `features/*` 业务模块。
+> 2026-12-19 已合并队友的商品评价、退款、商户入驻审核、内容审核与平台审计日志；本地 A 方案 UI、登录视频背景与认证修复保留。
 > 任何业务代码变更后，必须在根目录 `项目修改记录.log` 追加记录，并同步更新本文件中受影响的结构/接口说明。
 
 ---
@@ -23,9 +24,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 | 端 | 角色 | 入口 | 主要能力 |
 |---|---|---|---|
-| 游客端 | `C` | `/home`、`/resources`、`/ask`、`/plan`、`/recognition`、`/tickets`、`/shop`、`/learn`、`/community`、`/help`、`/profile` | 资源检索、AI 问答、图片识景、行程规划/分享、票务预约、商城、非遗课程、社区、便民应急 |
-| 商户端 | `B` | `/b/dashboard` 等 | 经营看板、商品/订单/核销、非遗工作室、体验课与报名 |
-| 平台治理端 | `ADMIN` | `/admin/dashboard` 等 | 用户/内容/商品订单治理、AI 运营观察、平台设置、票务总览 |
+| 游客端 | `C` | `/home`、`/resources`、`/ask`、`/plan`、`/recognition`、`/tickets`、`/shop`、`/learn`、`/community`、`/help`、`/profile` | 资源检索、AI 问答、图片识景、行程规划/分享、票务预约、商城、非遗课程、社区、便民应急、商品评价/退款申请 |
+| 商户端 | `B` | `/b/dashboard` 等 | 经营看板、商品/订单/核销、退款处理、入驻资料、非遗工作室、体验课与报名 |
+| 平台治理端 | `ADMIN` | `/admin/dashboard` 等 | 用户/内容/商品订单治理、商户入驻审核、评价/退款审核、平台审计、AI 运营观察、平台设置、票务总览 |
 | 景点服务端 | `TICKET_ADMIN` | `/admin/tickets` 等 | 场馆、票务项目、场次库存、预约核销、应急工单 |
 
 演示账号（仅演示，上线前必须改密）：统一密码 `demo123456`；游客 `demo_buyer_chen`、`demo_buyer_lin`、`demo_buyer_su`，商户 `demo_merchant`，平台管理员 `demo_admin`，景点管理员 `demo_ticket`。社区演示另有 `demo_lin`、`demo_arong`。
@@ -43,7 +44,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 向量检索 | 本地 `.data/rag/index.json` 为主；Qdrant 可选（`QDRANT_URL`/`VECTOR_BACKEND`） |
 | 大模型 | 千问 OpenAI 兼容接口：对话/视觉/Embedding；可选重排；RAG 联网检索 |
 | 地图 | 高德 Web 服务 API（POI/天气/路线/静态图）+ Web 端 JS API（`/help` 地图） |
-| 鉴权 | HMAC-SHA256 签名 Cookie（`zhiyou_session`，7 天）+ scrypt 密码哈希 + 角色字段 |
+| 鉴权 | HMAC-SHA256 签名 Cookie（`zhiyou_session_v2`，7 天）+ scrypt 密码哈希 + 角色字段 |
 | 图表/UI | Recharts、lucide-react、framer-motion、sonner |
 
 ---
@@ -61,7 +62,7 @@ app/
   admin/
     (governance)/            ADMIN：dashboard/users/content/commerce/ai/settings
     (service)/               TICKET_ADMIN：tickets/bookings/emergency
-  api/                       65 个 route.ts，见第 8 节
+  api/                       68 个 route.ts，见第 8 节
 features/                    领域组件与前端逻辑（10 个模块）
   ai-chat/                   问答展示、SSE 客户端、引用卡片
   community/                 帖子/评论/点赞/收藏/关注/表单校验
@@ -193,15 +194,16 @@ npm run rag:test
 
 ---
 
-## 6. 数据模型（26 个 Prisma 模型）
+## 6. 数据模型（28 个 Prisma 模型）
 
 | 域 | 模型 | 要点 |
 |---|---|---|
-| 身份 | `User`、`UserFollow` | `User.role`：C/B/ADMIN/TICKET_ADMIN；商户资料在 User 上；`disabledAt` 软禁用；关注复合唯一 |
-| 资源/行程 | `Resource`、`Tag`、`ResourceTag`、`Favorite`、`ResourceView`、`Trip`、`SharedPlan` | Resource 以 `slug` 对外；类型 SCENIC/FOOD/ICH；`Favorite`、`ResourceView` 复合唯一；`Trip.items` 为 JSON；`SharedPlan.plan` 为 JSON 快照、无外键 |
+| 身份 | `User`、`UserFollow` | `User.role`：C/B/ADMIN/TICKET_ADMIN；商户资料在 User 上；`merchantStatus`：PENDING/APPROVED/REJECTED；`disabledAt` 软禁用；关注复合唯一 |
+| 资源/行程 | `Resource`、`Tag`、`ResourceTag`、`Favorite`、`ResourceView`、`Trip`、`SharedPlan` | Resource 以 `slug` 对外；类型 SCENIC/FOOD/ICH；`visible` 控制公开；`Favorite`、`ResourceView` 复合唯一；`Trip.items` 为 JSON；`SharedPlan.plan` 为 JSON 快照、无外键 |
 | 社区 | `CommunityPost`、`CommunityPostImage`、`CommunityPostLike`、`CommunityPostFavorite`、`CommunityComment` | 帖子类型 CHECKIN/REVIEW；状态 PUBLISHED/HIDDEN；点赞/收藏复合唯一 |
 | AI | `ChatSession`、`ChatMessage` | `ChatSession.userId` 可空（匿名会话不落库；登录会话归属校验）；消息含引用 JSON |
-| 交易 | `Product`、`Order`、`StudioWork`、`ExperienceClass`、`ClassEnrollment` | 金额一律整数**分**；商品五类 HOMESTAY/DINING/HANDICRAFT/SOUVENIR/STUDYTOUR；Order 状态 PENDING/PAID/VERIFIED/CANCELLED；`orderNo`、`verifyCode` 唯一 |
+| 交易 | `Product`、`Order`、`Review`、`StudioWork`、`ExperienceClass`、`ClassEnrollment` | 金额一律整数**分**；商品五类 HOMESTAY/DINING/HANDICRAFT/SOUVENIR/STUDYTOUR；Order 状态 PENDING/PAID/VERIFIED/CANCELLED，`refundStatus`：NONE/REQUESTED/APPROVED/REJECTED；`orderNo`、`verifyCode` 唯一；Review 一单一评、`hidden` 隐藏审核 |
+| 平台治理 | `AuditLog` | `actorId/actorName/action/entity/entityId/detail`，记录管理员审核与退款操作 |
 | 票务/应急 | `Venue`、`TicketItem`、`TicketSlot`、`TicketBooking`、`EmergencyRequest` | 场馆 SCENIC/MUSEUM/PERFORMANCE；场次容量/已约人数；预约含核销码；`EmergencyRequest.userId` 只做逻辑关联（无外键） |
 
 > `order` 是 MySQL 保留字，原生 SQL 必须反引号。`prisma/schema.prisma` 是模型权威；迁移在 `prisma/migrations/`。
@@ -212,10 +214,10 @@ npm run rag:test
 
 ### 7.1 鉴权与角色
 
-- 登录：`app/api/auth/login/route.ts`；`endpoint` 映射 `admin→ADMIN`、`ticket→TICKET_ADMIN`、`merchant→B`、`guest→C`；身份不匹配 403；写 `zhiyou_session`（httpOnly/sameSite=lax/生产 secure，7 天）。
-- 注册：`auth/register` 仅允许 B/C；商户必须 `merchantName`。
+- 登录：`app/api/auth/login/route.ts`；`endpoint` 映射 `admin→ADMIN`、`ticket→TICKET_ADMIN`、`merchant→B`、`guest→C`；身份不匹配 403；写 `zhiyou_session_v2`（httpOnly/sameSite=lax/生产 secure，7 天），同时清理旧 `zhiyou_session` 的 `/` 与 `/admin` 路径。
+- 注册：`auth/register` 仅允许 B/C；商户必须 `merchantName`，新注册商户初始 `merchantStatus=PENDING`。
 - 读取：`getSessionUser()`（`lib/auth.ts`）返回用户/商户资料并检查 `disabledAt`；API 常用 `getSessionUserId()`。
-- 守卫：`lib/roles.ts` 的 `guardVisitor()`（仅 C）、`guardAdmin()`（仅 ADMIN）、`guardTicketAdmin()`（仅 TICKET_ADMIN）。
+- 守卫：`lib/roles.ts` 的 `guardVisitor()`（仅 C）、`guardAdmin()`（仅 ADMIN）、`guardTicketAdmin()`（仅 TICKET_ADMIN）、`guardAdminOrTicket()`（ADMIN/TICKET_ADMIN）、`guardMerchant()`（B 且审核通过）。
 - 页面拦截：`app/admin/layout.tsx` 总闸；`(governance)` 仅 ADMIN，`(service)` 仅 TICKET_ADMIN；B 端 layout 是 client shell，权限主要在 API。
 - 当前没有 `middleware.ts`，不要假设有全局拦截；每个需要保护的路由/页面自行判断。
 
@@ -270,6 +272,9 @@ npm run rag:test
 - `/learn` 读 `/api/works`、`/api/classes`；报名/取消走 `/api/classes/[id]/enroll`（登录且 C）。
 - 商户端 `/b/products`、`/b/orders`、`/b/studio` 管理商品、核销、作品/课程；核销用 `/api/merchant/orders/verify`。
 - 金额单位为分；展示统一走 `features/merchant/data.ts` 的 `formatPrice`。
+- 订单评价：`POST /api/orders/[id]/review`（单笔订单只能评价一次）；商品详情接口返回 `reviews`/`reviewStats`。
+- 退款：订单的 `refundStatus` 为 NONE/REQUESTED/APPROVED/REJECTED；商户端处理退款，平台管理员在 `/admin/commerce` 审核，操作写入 `AuditLog`。
+- 商户入驻：新商户 `merchantStatus=PENDING`，平台管理员在 `/admin/users` 审核/驳回；`guardMerchant` 拦截未通过入驻的商户。
 
 ### 7.8 票务与应急
 
@@ -282,13 +287,15 @@ npm run rag:test
 
 - `/admin/dashboard`、`/admin/settings` 为 SSR 直查；其余治理页 fetch `/api/admin/*`，写后 `revalidatePath`。
 - ADMIN 路由：`admin/{ai,commerce,content,users}`；TICKET_ADMIN 路由：`admin/{venues,tickets*,bookings*,emergency}`。
+- `/admin/emergency` 同时保留平台治理入口与景点服务入口；平台管理员可查看协同应急工单。
+- 管理员审核操作写 `AuditLog`；`/admin/users` 支持商户入驻审核，`/admin/commerce` 支持评价隐藏与退款审核。
 - `/admin/settings` 不展示密钥；只展示库表计数、RAG 索引文件与模型就绪状态。
 
 ---
 
 ## 8. API 与权限
 
-### 8.1 路由分组（`app/api`，65 个 route.ts / 92 方法）
+### 8.1 路由分组（`app/api`，68 个 route.ts / 95 方法）
 
 ```text
 auth/{login,register,logout,me,change-password}
@@ -300,13 +307,13 @@ community/posts; community/posts/[id]
 community/posts/[id]/{comments,like,favorite}
 community/comments/[id]; community/follows
 shop/products; shop/products/[id]
-orders; orders/[id]
+orders; orders/[id]; orders/[id]/review
 classes; classes/[id]/enroll
 tickets; tickets/[id]; bookings; bookings/[id]
 merchant/{dashboard,products,products/[id],classes,classes/[id],
           works,works/[id],orders,orders/[id],orders/verify,enrollments,enrollments/[id]}
 admin/{ai,commerce,content,users,venues,tickets,tickets/[id],tickets/[id]/slots,
-       bookings,bookings/verify,emergency}
+       bookings,bookings/verify,emergency,content/posts/[id],content/comments/[id]}
 help/{facilities,weather,emergency}
 profile/summary; works; health
 ```
@@ -316,8 +323,8 @@ profile/summary; works; health
 - 公开：health、登录/注册、资源/作品/商品/票务目录、`help/{facilities,weather}`、`itinerary/{map,map/image,share}`、`recognition`、社区列表。
 - 可选登录：orders/views/favorites/trips/classes/chat sessions/profile summary 在无会话时返回空/default。
 - `guardVisitor()`：bookings、报名、社区写、订单 POST、行程写、views/favorites 写。
-- `guardAdmin()` / `guardTicketAdmin()`：见 8.1 分组。
-- **已知风险**：`merchant/*` 只校验登录、不校验 `role==="B"`，靠 `merchantId=userId` 隔离；任何登录用户可创建商品/课程。修改商户端时必须补 `role` 校验，不能只依赖归属过滤。
+- `guardAdmin()` / `guardTicketAdmin()` / `guardAdminOrTicket()`：见 8.1 分组。
+- `guardMerchant()`：B 端写接口要求商户审核通过；`merchant/*` 已统一补角色与入驻状态校验。
 - `chat/answer` 匿名仅限无 `sessionId`；有历史会话必须登录。`itinerary/plan`/`help/emergency` 用 try/catch 可选登录。
 
 ### 8.3 约定

@@ -3,8 +3,41 @@
  * 平台管理中心：AI 问答运营数据（只读）接口。
  */
 import { NextResponse } from "next/server";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/roles";
+
+/** 读取问答反馈文件（.data/rag/feedback.jsonl），统计好评/点踩与最近差评。 */
+async function readFeedback() {
+  const result = { up: 0, down: 0, rate: 0, recentDown: [] as { requestId: string; time: string }[] };
+  try {
+    const raw = await readFile(path.join(process.cwd(), ".data", "rag", "feedback.jsonl"), "utf8");
+    for (const line of raw.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const item = JSON.parse(line) as { requestId?: unknown; rating?: unknown; time?: unknown };
+        if (item.rating === "up") result.up += 1;
+        if (item.rating === "down") {
+          result.down += 1;
+          if (result.recentDown.length < 10) {
+            result.recentDown.push({
+              requestId: typeof item.requestId === "string" ? item.requestId : "",
+              time: typeof item.time === "string" ? item.time : "",
+            });
+          }
+        }
+      } catch {
+        // 跳过损坏行
+      }
+    }
+    const total = result.up + result.down;
+    result.rate = total ? Math.round((result.up / total) * 100) : 0;
+  } catch {
+    // 文件不存在时返回零值
+  }
+  return result;
+}
 
 const MODE_LABELS: Record<string, string> = {
   rag: "本地知识库",
@@ -20,7 +53,7 @@ export async function GET() {
   const guard = await guardAdmin();
   if (!guard.ok) return guard.response;
 
-  const [sessionCount, messageCount, latency, recentSessions, questions, samples] = await Promise.all([
+  const [sessionCount, messageCount, latency, recentSessions, questions, samples, feedback] = await Promise.all([
     prisma.chatSession.count(),
     prisma.chatMessage.count(),
     prisma.chatMessage.aggregate({ _avg: { latencyMs: true }, where: { role: "assistant" } }),
@@ -45,9 +78,10 @@ export async function GET() {
     prisma.chatMessage.findMany({
       where: { role: "assistant" },
       orderBy: { createdAt: "desc" },
-      take: 300,
+      take: 1000,
       select: { content: true },
     }),
+    readFeedback(),
   ]);
 
   const modes: Record<string, number> = {};
@@ -79,5 +113,6 @@ export async function GET() {
     modes: modeStats,
     sessions,
     questions,
+    feedback,
   });
 }

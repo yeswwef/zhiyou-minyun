@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 /** C 端：非遗工作室作品展厅（全部作品） */
 export async function GET() {
   const works = await prisma.studioWork.findMany({
+    where: { merchant: { disabledAt: null } },
     include: {
       merchant: {
         select: { id: true, username: true, nickname: true, merchantName: true },

@@ -23,7 +23,7 @@ export async function PATCH(
   const { id } = await params;
   const order = await prisma.order.findFirst({
     where: { id, buyerId: userId },
-    select: { id: true, status: true, productId: true, quantity: true },
+    select: { id: true, status: true, productId: true, quantity: true, refundStatus: true },
   });
   if (!order) {
     return NextResponse.json({ ok: false, error: "订单不存在" }, { status: 404 });
@@ -58,6 +58,22 @@ export async function PATCH(
         data: { status: "CANCELLED" },
         include: orderInclude,
       });
+    });
+    return NextResponse.json({ ok: true, item: toOrderDto(updated) });
+  }
+
+  if (action === "refund") {
+    if (order.status !== "PAID") {
+      return NextResponse.json({ ok: false, error: "只有已支付且未核销的订单才能申请退款" }, { status: 400 });
+    }
+    if (order.refundStatus === "REQUESTED") {
+      return NextResponse.json({ ok: false, error: "退款申请已提交，请等待商户处理" }, { status: 400 });
+    }
+    const reason = String(body?.reason ?? "").trim().slice(0, 200);
+    const updated = await prisma.order.update({
+      where: { id },
+      data: { refundStatus: "REQUESTED", refundReason: reason || null },
+      include: orderInclude,
     });
     return NextResponse.json({ ok: true, item: toOrderDto(updated) });
   }

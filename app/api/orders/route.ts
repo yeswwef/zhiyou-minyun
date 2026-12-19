@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     Number.isFinite(quantityRaw) && quantityRaw > 0 ? Math.floor(quantityRaw) : 1;
 
   const product = await prisma.product.findFirst({
-    where: { id: productId, status: "PUBLISHED" },
+    where: { id: productId, status: "PUBLISHED", merchant: { disabledAt: null } },
     select: { id: true, merchantId: true, price: true, stock: true },
   });
   if (!product) {

@@ -23,6 +23,7 @@ export default async function EditCommunityPostPage({ params }: { params: Promis
   if (!post || post.status !== "PUBLISHED") notFound();
   if (post.userId !== user.id) redirect(`/community/${id}`);
   const resources = await prisma.resource.findMany({
+    where: { visible: true },
     orderBy: [{ type: "asc" }, { recommendationWeight: "desc" }],
     select: { slug: true, title: true, type: true, image: true },
   });

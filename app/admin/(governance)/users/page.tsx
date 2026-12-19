@@ -1,6 +1,6 @@
 /**
  * @module-note app/admin/users/page.tsx
- * 平台管理中心：用户检索、角色分布与角色调整。
+ * 平台管理中心：用户检索、角色分布与账号状态管理（角色不可变更）。
  */
 "use client";
 
@@ -29,12 +29,12 @@ const filters = [["ALL", "全部"], ["C", "游客"], ["B", "商户"], ["ADMIN", 
 export default function AdminUsersPage() {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [stats, setStats] = useState<Stats>({ C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
-  const [selfId, setSelfId] = useState("");
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("ALL");
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,24 +50,24 @@ export default function AdminUsersPage() {
         .then(async (response) => {
           const payload = await response.json().catch(() => null);
           if (response.status === 401) {
-            window.location.replace(`/login?endpoint=admin&next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+            window.location.href = "/login?endpoint=admin&next=/admin/users";
             return;
           }
-          if (!response.ok) {
+          if (!response.ok || !payload?.ok) {
             setRows([]);
-            setStats({ C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
-            setTotal(0);
-            setSelfId("");
-            setMessage(payload?.error ?? `加载账号失败（HTTP ${response.status}）`);
+            setLoadError(payload?.error ?? `账号列表加载失败（${response.status}），请刷新重试`);
             return;
           }
-          setMessage("");
-          setRows(payload?.data ?? []);
-          setStats(payload?.stats ?? { C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
-          setTotal(payload?.total ?? 0);
-          setSelfId(payload?.selfId ?? "");
+          setLoadError("");
+          setRows(payload.data ?? []);
+          setStats(payload.stats ?? { C: 0, B: 0, ADMIN: 0, TICKET_ADMIN: 0 });
+          setTotal(payload.total ?? 0);
         })
-        .catch(() => {});
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          setRows([]);
+          setLoadError("网络异常，账号列表加载失败，请确认服务已启动后刷新重试");
+        });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, role, version]);
@@ -81,35 +81,25 @@ export default function AdminUsersPage() {
 
   async function setAccountState(user: UserRow, action: "disable" | "enable") {
     const verb = action === "disable" ? "注销" : "恢复";
-    if (!window.confirm(`确认${verb}「${user.nickname || user.username}」的账号？${action === "disable" ? "注销后该账号会立即退出且无法登录。" : ""}`)) return;
+    const merchantTip = action === "disable" && user.role === "B"
+      ? "注销后该账号会立即退出且无法登录，其名下已上架的商品与课程会自动下架。"
+      : action === "disable" ? "注销后该账号会立即退出且无法登录。" : "";
+    if (!window.confirm(`确认${verb}「${user.nickname || user.username}」的账号？${merchantTip}`)) return;
     const response = await fetch("/api/admin/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: user.id, action }),
     });
     const payload = await response.json();
-    setMessage(payload.error ?? `已${verb}「${user.nickname || user.username}」的账号`);
-    if (response.ok) setVersion((value) => value + 1);
-  }
-
-  async function changeRole(user: UserRow, next: string) {
-    if (next === user.role) return;
-    if (!window.confirm(`确认将「${user.nickname || user.username}」设为${roleLabels[next]}？`)) return;
-    const response = await fetch("/api/admin/users", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: user.id, role: next }),
-    });
-    const payload = await response.json();
-    setMessage(payload.error ?? `已更新「${user.nickname || user.username}」的角色`);
+    setMessage(payload.error ?? payload.message ?? `已${verb}「${user.nickname || user.username}」的账号`);
     if (response.ok) setVersion((value) => value + 1);
   }
 
   return (
     <div className="admin-page">
       <div className="admin-page-head">
-        <div><p>ACCOUNT &amp; ROLE</p><h1>用户与角色</h1><span>统一管理游客、商户与管理员账号，调整角色时同步影响三端权限。</span></div>
-        <div className="admin-date"><ShieldCheck size={16}/>角色变更即时生效</div>
+        <div><p>ACCOUNT &amp; STATUS</p><h1>用户管理</h1><span>统一查看游客、商户与管理员账号，处理账号注销与恢复。账号角色创建后不可变更。</span></div>
+        <div className="admin-date"><ShieldCheck size={16}/>账号状态即时生效</div>
       </div>
 
       <div className="admin-mini-grid mb-5">
@@ -133,9 +123,10 @@ export default function AdminUsersPage() {
           <label className="admin-search"><Search size={15}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索账号、昵称或店铺名"/></label>
         </div>
         {message && <p className="border-b border-[#eee5da] bg-[#fdf6f2] px-5 py-2 text-[11px] text-[#a3483b]">{message}</p>}
+        {loadError && <p className="border-b border-[#f0d9d3] bg-[#fbeceb] px-5 py-2 text-[11px] text-[#a3483b]">{loadError}</p>}
         <div className="overflow-x-auto">
           <table className="admin-booking-table">
-            <thead><tr><th>账号</th><th>角色</th><th>内容与互动</th><th>交易与服务</th><th>注册时间</th><th>角色 / 状态</th></tr></thead>
+            <thead><tr><th>账号</th><th>角色</th><th>内容与互动</th><th>交易与服务</th><th>注册时间</th><th>账号操作</th></tr></thead>
             <tbody>
               {rows.map((user) => (
                 <tr key={user.id}>
@@ -156,20 +147,9 @@ export default function AdminUsersPage() {
                   <td>{new Date(user.createdAt).toLocaleDateString("zh-CN")}</td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        value={user.role}
-                        onChange={(event) => changeRole(user, event.target.value)}
-                        disabled={user.id === selfId || user.role === "ADMIN"}
-                        title={user.id === selfId ? "不能修改自己的角色" : user.role === "ADMIN" ? "平台管理员账号受保护" : undefined}
-                        className="h-8 rounded-md border border-[#e2d8cc] bg-[#fffdfa] px-2 text-[11px] text-[#5f5953] outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                        aria-label={`调整 ${user.username} 的角色`}
-                      >
-                        <option value="C">游客</option>
-                        <option value="B">商户</option>
-                        <option value="TICKET_ADMIN">景点管理员</option>
-                        <option value="ADMIN">平台管理员</option>
-                      </select>
-                      {user.role !== "ADMIN" && (
+                      {user.role === "ADMIN" ? (
+                        <span className="text-[10px] text-[#9a9289]">平台管理员受保护</span>
+                      ) : (
                         <button
                           className={`admin-action ${user.disabledAt ? "" : "danger"}`}
                           onClick={() => setAccountState(user, user.disabledAt ? "enable" : "disable")}
@@ -183,11 +163,11 @@ export default function AdminUsersPage() {
               ))}
             </tbody>
           </table>
-          {!rows.length && <p className="admin-empty">没有符合条件的账号</p>}
+          {!rows.length && <p className="admin-empty">{loadError ? "数据未加载成功，请按上方提示处理后刷新" : "没有符合条件的账号"}</p>}
         </div>
       </section>
 
-      <p className="mt-4 text-[10px] leading-relaxed text-[#9a9289]">规则：平台管理员账号受保护，不能在此修改或注销；注销其他端账号会立即失效其登录会话，恢复后可重新登录；系统至少保留一名平台管理员。</p>
+      <p className="mt-4 text-[10px] leading-relaxed text-[#9a9289]">规则：账号角色创建后不可在此变更，游客、商户、平台管理员与景点管理员各自固定；平台管理员账号受保护，不能注销；注销商户账号会自动下架其已上架的商品与课程（恢复账号后需商户重新上架）；注销其他账号会立即失效其登录会话，恢复后可重新登录。</p>
     </div>
   );
 }

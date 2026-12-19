@@ -1,6 +1,6 @@
 /**
  * @module-note app/admin/(service)/layout.tsx
- * 景点服务区：场馆、票务、预约核销与应急工单由景点管理员负责。
+ * 景点服务区：场馆、票务与预约核销由景点管理员负责；应急工单为平台与景点管理员共用页面。
  */
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";

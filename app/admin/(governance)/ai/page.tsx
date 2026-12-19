@@ -23,6 +23,7 @@ type Question = {
 };
 type Mode = { mode: string; label: string; count: number };
 type Stats = { sessions: number; messages: number; avgLatency: number; samples: number };
+type Feedback = { up: number; down: number; rate: number; recentDown: { requestId: string; time: string }[] };
 
 /** 把结构化回答还原为一句可读预览。 */
 function preview(content: string) {
@@ -44,6 +45,7 @@ export default function AdminAiPage() {
   const [modes, setModes] = useState<Mode[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [feedback, setFeedback] = useState<Feedback>({ up: 0, down: 0, rate: 0, recentDown: [] });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,6 +56,7 @@ export default function AdminAiPage() {
         setModes(payload.modes ?? []);
         setSessions(payload.sessions ?? []);
         setQuestions(payload.questions ?? []);
+        setFeedback(payload.feedback ?? { up: 0, down: 0, rate: 0, recentDown: [] });
       })
       .catch(() => {});
     return () => controller.abort();
@@ -103,7 +106,28 @@ export default function AdminAiPage() {
 
         <div className="grid content-start gap-5">
           <section className="admin-panel">
-            <div className="admin-panel-heading"><div><p>ANSWER MODE</p><h2>回答模式构成</h2></div></div>
+            <div className="admin-panel-heading"><div><p>USER FEEDBACK</p><h2>用户反馈</h2></div></div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div><b className="block text-xl text-[#315f58]">{feedback.up}</b><small className="text-[10px] text-[#9a9289]">好评</small></div>
+              <div><b className="block text-xl text-[#a3483b]">{feedback.down}</b><small className="text-[10px] text-[#9a9289]">点踩</small></div>
+              <div><b className="block text-xl text-[#2f3935]">{feedback.rate}%</b><small className="text-[10px] text-[#9a9289]">好评率</small></div>
+            </div>
+            <div className="mt-3 border-t border-[#f0e8de] pt-3">
+              <p className="m-0 mb-2 text-[10px] text-[#9a9289]">最近差评（最多 10 条）</p>
+              <div className="grid gap-1.5">
+                {feedback.recentDown.map((item, index) => (
+                  <div key={`${item.requestId}-${index}`} className="flex items-center justify-between gap-2 text-[10px] text-[#6f6861]">
+                    <span className="truncate">反馈编号 {item.requestId ? item.requestId.slice(0, 8) : "—"}</span>
+                    <span className="shrink-0 text-[#a49a90]">{item.time ? new Date(item.time).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
+                  </div>
+                ))}
+                {!feedback.recentDown.length && <p className="py-2 text-[10px] text-[#9a9289]">暂无差评反馈</p>}
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-panel">
+            <div className="admin-panel-heading"><div><p>ANSWER MODE</p><h2>回答模式构成（最近 {stats.samples} 条）</h2></div></div>
             {modes.map((mode) => (
               <div className="admin-mode-row" key={mode.mode}>
                 <span>{mode.label}</span>

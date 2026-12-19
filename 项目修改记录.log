@@ -84,3 +84,10 @@
 - 原因: 用户要求左侧导航进入的每个页面都使用 A 方案背景与墨金质感
 - 调整: 页面根元素统一增加 theme-a-page；模块页头部/侧栏增加 theme-a-header/theme-a-sidebar；桌面端使用福州照片虚影、竖排“有福之州”、深墨绿顶栏/侧栏/面板；移动端保持原浅色；资源详情、商品详情、票务详情补齐主题类
 - 验证: npm run build 通过（84 个页面/路由）；清空 .next 后重启 dev，/home、/resources、/ask、/plan、/recognition、/help、/tickets、/shop、/learn、/community、/profile 及常用子路由均返回 200
+
+[2026-12-19 12:20] feat: 合并队友业务版本与本地 A 方案 UI
+- 文件: app/、components/、features/、lib/、prisma/、deploy/database/zhiyou-mysql-export.sql、AGENTS.md、项目修改记录.log
+- 原因: 在保留本地登录页视频/透明卡/A 方案墨金主题和认证修复的前提下，合入队友的商品评价、退款、商户入驻审核、内容审核、平台审计日志等业务功能
+- 调整: 冲突文件手动融合（后台 users/content/commerce、admin layout、AdminSidebarNav、lib/auth、auth/register、resources/[id]、shop/[id]）；新增 Review/merchantStatus/refundStatus/AuditLog 模型与 3 个迁移；更新部署 SQL 为 29 张表；保留 settings 页面，合并 admin emergency 双入口
+- 验证: npm run typecheck、npm run lint、npm run build 通过（84 个页面/路由）；本地数据库迁移完成；/home、/resources、/ask、/plan、/recognition、/help、/tickets、/shop、/learn、/community、/profile 及管理端页面 200；管理员/商户/游客关键 API 冒烟通过
+- 备份: 分支 backup/ui-local-20261219、tag backup-ui-local-20261219、dist/backup 压缩包
