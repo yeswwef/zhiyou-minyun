@@ -52,7 +52,7 @@ export function CommunityShell({
   const loginNext = encodeURIComponent("/community/new?type=checkin");
 
   return (
-    <main className="community-page">
+    <main className="community-page theme-a-page">
       <header className="community-topbar">
         <Link href="/home" className="community-brand" aria-label="智游闽韵首页">
           <BrandMark size={34} />

@@ -35,7 +35,7 @@ export default function TicketsPage() {
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [q, type, retry]);
-  return <main className="min-h-screen bg-[#f8f3eb] text-[#25332f]">
+  return <main className="theme-a-page min-h-screen bg-[#f8f3eb] text-[#25332f]">
     {/* 顶部导航：与资源页共用同一套全局样式（resource-site-nav），含返回首页入口 */}
     <header className="resource-site-nav">
       <a href="/home" className="resource-brand">

@@ -49,7 +49,7 @@ export default async function ResourceDetailPage({
   });
 
   return (
-    <main className="resource-detail-page">
+    <main className="resource-detail-page theme-a-page">
       <ViewTracker resourceId={resource.slug} />
       <header className="resource-site-nav">
         <a href="/home" className="resource-brand">

@@ -193,13 +193,13 @@ export function AskExperience({ initialQuestion }: { initialQuestion: string }) 
     catch { setNotice(t("无法访问剪贴板，请选择回答文字手动复制。", "Clipboard unavailable. Please select and copy the text.")); }
   }
 
-  return <div className={s.shell} lang={zh ? "zh-CN" : "en"}>
-    <header className={s.header}>
+  return <div className={`${s.shell} theme-a-page`} lang={zh ? "zh-CN" : "en"}>
+    <header className={`${s.header} theme-a-header`}>
       <Link href="/home" className={s.brand}><span className={s.brandIcon}><BrandMark size={29} /></span><span><strong>智游闽韵</strong><small>FUZHOU TRAVEL</small></span></Link>
       <nav aria-label={t("主导航", "Main navigation")}><Link href="/home">{t("发现", "Discover")}</Link><Link href="/community">{t("游记", "Stories")}</Link><Link href="/shop">{t("商城", "Shop")}</Link></nav>
       <div className={s.headerActions}><Globe2 size={16}/><button aria-pressed={zh} onClick={() => setLanguage("zh")}>中文</button><span>/</span><button aria-pressed={!zh} onClick={() => setLanguage("en")}>EN</button><Link href="/profile" aria-label={t("用户中心", "Profile")} className={s.avatar}><UserRound size={19}/></Link></div>
     </header>
-    <aside className={s.sidebar} aria-label={t("功能与历史", "Navigation and history")}>
+    <aside className={`${s.sidebar} theme-a-sidebar`} aria-label={t("功能与历史", "Navigation and history")}>
       <nav><Link href="/home"><Home size={19}/>{t("首页", "Home")}</Link><Link href="/profile"><UserRound size={19}/>{t("个人中心", "Profile")}</Link><Link href="/ask" className={s.activeNav} aria-current="page"><MessageCircle size={19}/>{t("AI 文化问答", "Cultural assistant")}</Link><Link href="/resources"><Map size={19}/>{t("文旅资源中心", "Explore Fuzhou")}</Link><Link href="/tickets"><Ticket size={19}/>{t("票务中心", "Tickets")}</Link></nav>
       <button className={s.newChat} onClick={newConversation}><Plus size={18}/>{t("新建对话", "New conversation")}</button>
       <div className={s.historyHeading}><span>{t("问答历史", "Conversations")}</span><small>{String(conversations.length).padStart(2, "0")}</small></div>
