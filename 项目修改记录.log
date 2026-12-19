@@ -33,3 +33,54 @@
 - 原因: NextResponse.cookies.set 同名 Cookie 后写覆盖前写，登录只发出删除 /admin 的 Set-Cookie
 - 影响: 登录主 Cookie 用 cookies.set，legacy 删除改用 headers.append 原始 Set-Cookie；登出同时清理 / 与 /admin
 - 验证: npm run typecheck；npm run build 通过；包 dist/next-build-authcookie2-20261116.zip
+
+
+[2026-12-16 19:22] feat: 登录页接入 18–25 秒福州夜景视频背景
+- 文件: app/(c)/login/page.tsx, components/LoginBackdrop.tsx, app/globals.css, public/video/fuzhou-login-loop.mp4, public/images/login/fuzhou-night-poster.jpg
+- 原因: 按用户确认方案，使用原片 18–25 秒夜景段，登录卡居中、背景虚化压暗
+- 影响: 桌面端自动播放静音循环视频（1280x720，7 秒，约 0.95MB，无音轨）；移动端/省流/减少动态偏好/加载失败回退海报；登录卡改为毛玻璃效果
+- 验证: npm run typecheck、npm run lint、npm run build 通过；Edge 1600x900 实测 video readyState=4、paused=false、opacity=1，登录页截图确认
+
+[2026-12-16 19:40] style: 登录页背景清晰度与片尾停留
+- 文件: public/video/fuzhou-login-loop.mp4, public/images/login/fuzhou-night-poster.jpg, app/globals.css
+- 原因: 用户反馈背景过糊、片尾“七溜八溜，不离福州”停留时间偏短
+- 调整: 视频改为 18–25.6 秒 + 片尾定格 1 秒（总 8.6 秒，1920×1080，约 3.13MB）；CSS 模糊 2.5px→1px、亮度 .70→.78、缩放 1.04→1.02；海报同步 1920×1080
+- 验证: typecheck、lint、build 通过；Edge 实测 video 1920×1080、duration=8.6、readyState=4、paused=false，片尾标题完整显示
+
+
+[2026-12-16 19:43] style: 登录页背景默认虚化、鼠标悬停实化
+- 文件: app/globals.css
+- 原因: 用户希望鼠标未在登录页时背景稍虚化，鼠标放到登录页时背景变清晰
+- 调整: 默认 filter blur(2.2px) brightness(.76)；@media (hover:hover) and (pointer:fine) 下 .login-page:hover 视频 filter blur(.4px) brightness(.84)；filter 过渡 .7s
+- 验证: CDP 计算样式默认 blur(2.2px)/brightness(.76)，悬停 blur(.4px)/brightness(.84)；截图对比正常
+
+
+[2026-12-16 19:48] style: 提高登录页默认虚化强度
+- 文件: app/globals.css
+- 原因: 用户反馈实际虚化程度仍然太低
+- 调整: 默认 blur 2.2px→4px；悬停 blur .4px→.6px；亮度保持不变（默认 .76、悬停 .84）
+- 验证: CDP 计算样式默认 blur(4px)、悬停 blur(.6px)，截图对比正常
+
+[2026-12-16 19:55] style: 提高登录卡透明度，可透出背景标题
+- 文件: app/globals.css
+- 原因: 用户希望登录卡更透明，能看清后面的“七溜八溜，不离福州”
+- 调整: .login-card 背景 rgba(255,249,241,.91)→rgba(255,249,241,.74)；移除 backdrop-filter blur(22px)，避免把后面的字糊掉；输入框 .94、标签页 .78
+- 验证: typecheck、lint、build 通过；截图确认片尾标题透过登录卡可见
+
+[2026-12-16 20:05] style: 登录页改为右侧无框布局
+- 文件: app/globals.css
+- 调整: .login-page 改为中心右对齐、右侧 clamp(24px,6vw,96px) 留白，新增右侧深色渐变；.login-card 改为 392px 透明无边框/无阴影/无内边距；品牌左对齐白色，登录/注册 tabs、标签、角色文字改为浅色；移动端改纵向渐变、透明卡片
+- 保留: 默认视频 blur(4px)、悬停 blur(.6px)，输入框保持白底可读
+- 验证: typecheck、lint、build 通过；桌面 1600×900 与移动 390×844 截图确认无外框、表单靠右/移动端居中，卡片背景透明
+
+[2026-12-18 23:02] style: 首页启用 A 方案「墨金典藏」
+- 文件: app/(c)/home/page.tsx, app/globals.css
+- 原因: 用户确认采用 A 方案，优化左侧导航栏与下方便民/商城模块
+- 调整: 首页 main 增加 home-theme-a；桌面端顶栏与侧栏改为深墨绿玻璃、暖金图标和金色激活胶囊，侧栏改为固定定位；设施面板、天气面板、商品卡改为深墨绿玻璃；背景增加福州照片虚影与竖排“有福之州”；移动端保持原浅色样式
+- 验证: npm run typecheck、npm run lint、npm run build 通过；Edge 1600×1000 截图确认顶部与模块区显示正常
+
+[2026-12-18 23:15] style: 左侧导航相关页面统一 A 方案「墨金典藏」背景
+- 文件: app/(c)/resources/page.tsx、features/ai-chat/AskExperience.tsx、features/itinerary/ItineraryPlanner.tsx、features/recognition/RecognitionExperience.tsx、features/help/HelpExperience.tsx、features/community/components/CommunityShell.tsx、app/(c)/profile/layout.tsx、app/(c)/tickets/page.tsx、app/(c)/shop/page.tsx、app/(c)/learn/page.tsx、app/(c)/resources/[id]/page.tsx、app/globals.css
+- 原因: 用户要求左侧导航进入的每个页面都使用 A 方案背景与墨金质感
+- 调整: 页面根元素统一增加 theme-a-page；模块页头部/侧栏增加 theme-a-header/theme-a-sidebar；桌面端使用福州照片虚影、竖排“有福之州”、深墨绿顶栏/侧栏/面板；移动端保持原浅色；资源详情、商品详情、票务详情补齐主题类
+- 验证: npm run build 通过（84 个页面/路由）；清空 .next 后重启 dev，/home、/resources、/ask、/plan、/recognition、/help、/tickets、/shop、/learn、/community、/profile 及常用子路由均返回 200

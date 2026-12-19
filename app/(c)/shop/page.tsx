@@ -170,7 +170,7 @@ export default function ShopPage() {
   }
 
   return (
-    <main className={`resource-page ${styles.page}`}>
+    <main className={`resource-page ${styles.page} theme-a-page`}>
       <header className="resource-site-nav">
         <Link href="/home" className="resource-brand">
           <span><BrandMark size={19} /></span>

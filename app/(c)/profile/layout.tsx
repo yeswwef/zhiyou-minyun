@@ -12,7 +12,7 @@ export default function ProfileLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="uc-page">
+    <div className="uc-page theme-a-page">
       <ProfileTopbar />
       <div className="uc-body">
         <ProfileSidebar />

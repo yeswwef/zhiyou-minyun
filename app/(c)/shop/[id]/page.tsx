@@ -116,7 +116,7 @@ export default function ShopProductPage() {
   }
 
   return (
-    <main className="resource-detail-page">
+    <main className="resource-detail-page theme-a-page">
       <header className="resource-site-nav">
         <Link href="/home" className="resource-brand">
           <span><BrandMark size={19} /></span>

@@ -221,8 +221,8 @@ export function HelpExperience() {
   const activeLabel = type === "ALL" ? "设施" : FACILITY_LABEL[type];
 
   return (
-    <div className={s.shell}>
-      <header className={s.header}>
+    <div className={`${s.shell} theme-a-page`}>
+      <header className={`${s.header} theme-a-header`}>
         <Link href="/home" className={s.brand} aria-label="智游闽韵首页">
           <span className={s.brandIcon}><BrandMark size={27} /></span>
           <span><strong>智游闽韵</strong><small>FUZHOU TRAVEL</small></span>

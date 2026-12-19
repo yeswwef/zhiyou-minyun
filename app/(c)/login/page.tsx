@@ -8,6 +8,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 
 import { BrandMark } from "@/components/BrandMark";
+import { LoginBackdrop } from "@/components/LoginBackdrop";
 
 type Mode = "login" | "register";
 type Endpoint = "guest" | "merchant" | "admin" | "ticket";
@@ -123,6 +124,7 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
+      <LoginBackdrop />
       <div className="login-card">
         <Link href="/home" className="login-brand">
           <span><BrandMark size={22} /></span>
@@ -265,6 +267,7 @@ export default function LoginPage() {
           <Link href="/home">以访客身份浏览</Link>
         </p>
       </div>
+      <p className="login-scene-note">有福之州 · 山水榕城</p>
     </main>
   );
 }

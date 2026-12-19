@@ -144,7 +144,7 @@ export default function CHome() {
   const activeItem = resourceRecommendations[activeResource] ?? resourceRecommendations[0];
 
   return (
-    <main className="home-page min-h-screen bg-[#f8f8f6] text-[#202522]">
+    <main className="home-page home-theme-a min-h-screen bg-[#f8f8f6] text-[#202522]">
       <a href="/home" className="fuzhou-logo" aria-label="有福之州首页">
         <strong>有<span>福</span>之州</strong>
         <small>山海相拥 · 文脉绵长</small>
