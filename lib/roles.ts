@@ -61,8 +61,7 @@ export async function guardAdmin(): Promise<GuardResult> {
   return { ok: true, userId };
 }
 
-/** 景点管理员守卫：只允许 TICKET_ADMIN 维护场馆、票务、预约核销与应急工单。 */
-export async function guardTicketAdmin(): Promise<GuardResult> {
+/** 景点管理员守卫：只允许 TICKET_ADMIN 维护场馆、票务、预约核销与应急工单。 */export async function guardTicketAdmin(): Promise<GuardResult> {
   const userId = await getSessionUserId();
   if (!userId) {
     return { ok: false, response: NextResponse.json({ ok: false, error: "请先登录景点管理员账号" }, { status: 401 }) };
@@ -73,6 +72,50 @@ export async function guardTicketAdmin(): Promise<GuardResult> {
   }
   if (user.role !== "TICKET_ADMIN") {
     return { ok: false, response: NextResponse.json({ ok: false, error: "无景点管理员权限" }, { status: 403 }) };
+  }
+  return { ok: true, userId };
+}
+
+/** 平台管理员与景点管理员均可访问的运营守卫，用于应急工单等协同事项。 */
+export async function guardAdminOrTicket(): Promise<GuardResult> {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "请先登录管理员账号" }, { status: 401 }) };
+  }
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, disabledAt: true } });
+  if (!user || user.disabledAt) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "账号不可用，请重新登录" }, { status: 401 }) };
+  }
+  if (user.role !== "ADMIN" && user.role !== "TICKET_ADMIN") {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "无后台权限" }, { status: 403 }) };
+  }
+  return { ok: true, userId };
+}
+
+/**
+ * 商户守卫：要求 B 端账号且入驻审核通过。
+ * 存量商户迁移时已置为 APPROVED，因此仅在明确处于待审核 / 被驳回时拦截。
+ */
+export async function guardMerchant(): Promise<GuardResult> {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 }) };
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, disabledAt: true, merchantStatus: true },
+  });
+  if (!user || user.disabledAt) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "账号不可用，请重新登录" }, { status: 401 }) };
+  }
+  if (user.role !== "B") {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "当前账号不是商户账号" }, { status: 403 }) };
+  }
+  if (user.merchantStatus && user.merchantStatus !== "APPROVED") {
+    return {
+      ok: false,
+      response: NextResponse.json({ ok: false, error: "店铺正在审核中，审核通过后才能上架内容" }, { status: 403 }),
+    };
   }
   return { ok: true, userId };
 }

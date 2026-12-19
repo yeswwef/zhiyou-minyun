@@ -1,6 +1,6 @@
 /**
  * @module-note app/admin/(governance)/layout.tsx
- * 平台治理区：只允许平台管理员访问用户、内容、交易、AI 与系统设置。
+ * 平台治理区：只允许平台管理员访问用户、内容、交易与 AI 运营。
  */
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";

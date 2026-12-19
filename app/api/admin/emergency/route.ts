@@ -1,18 +1,19 @@
-﻿﻿/**
+﻿﻿﻿﻿/**
  * @module-note app/api/admin/emergency/route.ts
  * 平台管理中心：便民应急工单查询与处置接口。
  */
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { guardTicketAdmin } from "@/lib/roles";
+import { guardAdminOrTicket } from "@/lib/roles";
+import { writeAudit } from "@/lib/audit";
 
 const STATUSES = ["pending", "handled", "closed"] as const;
 type EmergencyStatus = (typeof STATUSES)[number];
 
 /** 查询全部应急求助工单。 */
 export async function GET() {
-  const guard = await guardTicketAdmin();
+  const guard = await guardAdminOrTicket();
   if (!guard.ok) return guard.response;
 
   const [data, groups] = await Promise.all([
@@ -28,7 +29,7 @@ export async function GET() {
 
 /** 标记工单为已处理或已关闭。 */
 export async function PATCH(req: NextRequest) {
-  const guard = await guardTicketAdmin();
+  const guard = await guardAdminOrTicket();
   if (!guard.ok) return guard.response;
 
   let body: { id?: unknown; status?: unknown };
@@ -43,6 +44,8 @@ export async function PATCH(req: NextRequest) {
     data: { status, ...(status === "handled" ? { handledAt: new Date() } : {}) },
     select: { id: true, status: true, handledAt: true },
   });
+  await writeAudit(guard.userId, status === "handled" ? "emergency.handled" : "emergency.closed", "应急工单", id,
+    `应急工单标记为${status === "handled" ? "已处理" : "已关闭"}`);
   revalidatePath("/admin/emergency");
   return NextResponse.json({ ok: true, data });
 }

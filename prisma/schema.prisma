@@ -121,6 +121,8 @@ model User {
   merchantPhone      String? // 商户联系电话
   creditCode         String? // 统一社会信用代码
   merchantIntro      String? @db.Text // 商户 / 工作室简介
+  merchantStatus     String? // B 端入驻审核：PENDING / APPROVED / REJECTED
+  merchantRejectReason String? @db.Text // 入驻驳回原因
   disabledAt         DateTime? // 非空表示账号已被平台注销，登录与会话立即失效
   createdAt          DateTime                @default(now())
   favorites          Favorite[]
@@ -136,6 +138,8 @@ model User {
   products           Product[]
   merchantOrders     Order[]                 @relation("MerchantOrders")
   buyerOrders        Order[]                 @relation("BuyerOrders")
+  writtenReviews     Review[]                @relation("ReviewAuthor")
+  merchantReviews    Review[]                @relation("MerchantReviews")
   studioWorks        StudioWork[]
   experienceClasses  ExperienceClass[]
   classEnrollments   ClassEnrollment[]
@@ -165,6 +169,7 @@ model Resource {
   source               String // 资料来源（需求要求素材必须可溯源）
   license              String?
   recommendationWeight Int             @default(0)
+  visible              Boolean         @default(true)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
   tags                 ResourceTag[]
@@ -390,6 +395,7 @@ model Product {
   updatedAt   DateTime        @updatedAt
   merchant    User            @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   orders      Order[]
+  reviews     Review[]
 
   @@index([merchantId, createdAt])
   @@index([status, category, createdAt])
@@ -412,14 +418,40 @@ model Order {
   remark     String?
   paidAt     DateTime?
   verifiedAt DateTime?
+  refundStatus String    @default("NONE") // NONE / REQUESTED / APPROVED / REJECTED
+  refundReason String?   @db.Text
+  refundedAt DateTime?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   merchant   User        @relation("MerchantOrders", fields: [merchantId], references: [id], onDelete: Cascade)
   buyer      User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
+  review     Review?
 
   @@index([merchantId, createdAt])
   @@index([buyerId, createdAt])
+}
+
+// ---------- 交易：订单评价 ----------
+
+/// 商品订单评价，每个订单最多一条，商户与平台可查看。
+model Review {
+  id         String   @id @default(cuid())
+  orderId    String   @unique
+  productId  String
+  userId     String
+  merchantId String
+  rating     Int
+  content    String   @db.Text
+  hidden     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user       User     @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  merchant   User     @relation("MerchantReviews", fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([merchantId, createdAt])
 }
 
 // ---------- 非遗传承人数字工作室：作品展厅 ----------
@@ -581,4 +613,19 @@ model EmergencyRequest {
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/// 后台治理操作审计日志：记录账号、内容、交易、应急等关键操作。
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  actorName String?
+  action    String
+  entity    String
+  entityId  String
+  detail    String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
 }

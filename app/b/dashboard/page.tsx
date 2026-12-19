@@ -48,6 +48,18 @@ const INNER_HEIGHT = CHART_HEIGHT - PAD.top - PAD.bottom;
 export default function MerchantDashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
+  const [merchantStatus, setMerchantStatus] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((response) => response.json())
+      .then((payload: { user?: { merchantStatus?: string | null; merchantRejectReason?: string | null } | null }) => {
+        setMerchantStatus(payload.user?.merchantStatus ?? null);
+        setRejectReason(payload.user?.merchantRejectReason ?? null);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch("/api/merchant/dashboard")
@@ -135,6 +147,16 @@ export default function MerchantDashboardPage() {
 
   return (
     <div className="admin-page">
+      {merchantStatus === "PENDING" && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          店铺资料已提交，正在等待平台审核。审核通过后，商品与体验课才会面向游客展示。
+        </div>
+      )}
+      {merchantStatus === "REJECTED" && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          入驻审核未通过：{rejectReason || "请补充店铺资料后重新提交"}。请前往「账户设置」完善资料，平台会重新审核。
+        </div>
+      )}
       <div className="admin-page-head">
         <div>
           <p>MERCHANT OVERVIEW</p>

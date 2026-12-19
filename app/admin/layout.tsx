@@ -29,9 +29,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/login?endpoint=admin&next=/admin/dashboard");
   }
   const isTicket = user.role === "TICKET_ADMIN";
-  const pendingEmergency = isTicket
-    ? await prisma.emergencyRequest.count({ where: { status: "pending" } }).catch(() => 0)
-    : 0;
+  const pendingEmergency = await prisma.emergencyRequest.count({ where: { status: "pending" } }).catch(() => 0);
+  const [pendingMerchants, pendingRefunds] = isTicket
+    ? [0, 0]
+    : await Promise.all([
+        prisma.user.count({ where: { role: "B", merchantStatus: "PENDING" } }).catch(() => 0),
+        prisma.order.count({ where: { refundStatus: "REQUESTED" } }).catch(() => 0),
+      ]);
+  const todoCount = pendingEmergency + pendingMerchants + pendingRefunds;
+  const todoTitle = isTicket
+    ? (pendingEmergency ? `${pendingEmergency} 条待处理应急工单` : "暂无待处理工单")
+    : `应急 ${pendingEmergency} · 商户审核 ${pendingMerchants} · 退款申请 ${pendingRefunds}`;
+  const bellHref = isTicket ? "/admin/emergency" : "/admin/dashboard";
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
@@ -41,15 +50,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </Link>
         <div className="admin-sidebar-caption">{isTicket ? "ATTRACTION OPERATIONS" : "PLATFORM GOVERNANCE"}</div>
         <AdminSidebarNav role={user.role} />
-        <div className="admin-sidebar-foot"><ShieldCheck size={16}/><span><b>{isTicket ? "景点服务正常" : "平台服务正常"}</b><small>{isTicket ? "场馆、预约与核销接口已连接" : "数据、AI 与地图服务已连接"}</small></span></div>
+        <div className="admin-sidebar-foot"><ShieldCheck size={16}/><span><b>{isTicket ? "景点工作台" : "平台管理中心"}</b><small>{isTicket ? "场馆、预约与核销" : "账号、内容与交易治理"}</small></span></div>
       </aside>
       <div className="admin-content">
         <header className="admin-topbar">
           <div><p>{isTicket ? "智游闽韵 · 景点工作台" : "智游闽韵 · 平台管理中心"}</p><span>{isTicket ? "ZHIYOU MINYUN · ATTRACTION OPERATIONS" : "ZHIYOU MINYUN · GOVERNANCE CONSOLE"}</span></div>
           <div className="admin-account">
-            {isTicket && (
-              <Link href="/admin/emergency" className="admin-bell" aria-label="查看待处理应急工单" title={pendingEmergency ? `${pendingEmergency} 条待处理应急工单` : "暂无待处理工单"}><Bell size={17}/>{pendingEmergency > 0 && <i />}</Link>
-            )}
+            <Link href={bellHref} className="admin-bell" aria-label="查看待办提醒" title={todoTitle}><Bell size={17}/>{todoCount > 0 && <i />}</Link>
             <span className="admin-avatar">{isTicket ? "景" : "管"}</span><span><b>{user.nickname||user.username}</b><small>{isTicket ? "景点管理员" : "平台管理员"}</small></span><AdminLogoutButton />
           </div>
         </header>

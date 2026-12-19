@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   const products = await prisma.product.findMany({
     where: {
       status: "PUBLISHED",
+      merchant: { disabledAt: null },
       ...(category && CATEGORY_VALUES.includes(category as ProductCategoryValue)
         ? { category: category as ProductCategoryValue }
         : {}),

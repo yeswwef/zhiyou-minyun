@@ -12,14 +12,37 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const product = await prisma.product.findFirst({
-    where: { id, status: "PUBLISHED" },
-    include: productInclude,
-  });
+  const [product, reviews, reviewStats] = await Promise.all([
+    prisma.product.findFirst({
+      where: { id, status: "PUBLISHED", merchant: { disabledAt: null } },
+      include: productInclude,
+    }),
+    prisma.review.findMany({
+      where: { productId: id, hidden: false },
+      include: { user: { select: { id: true, username: true, nickname: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.review.aggregate({ where: { productId: id, hidden: false }, _avg: { rating: true }, _count: { _all: true } }),
+  ]);
 
   if (!product) {
     return NextResponse.json({ ok: false, error: "商品不存在或已下架" }, { status: 404 });
   }
 
-  return NextResponse.json({ ok: true, item: toProductDto(product) });
+  return NextResponse.json({
+    ok: true,
+    item: toProductDto(product),
+    reviews: reviews.map((review) => ({
+      id: review.id,
+      rating: review.rating,
+      content: review.content,
+      createdAt: review.createdAt.toISOString(),
+      user: review.user,
+    })),
+    reviewStats: {
+      count: reviewStats._count._all,
+      average: reviewStats._avg.rating ?? 0,
+    },
+  });
 }

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @module-note app/api/auth/register/route.ts
  * 身份认证／注册接口。HTTP请求进入具名方法后执行校验与业务处理，再以响应返回；权限、错误码和数据范围以各分支为准。
  */
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
       nickname,
       role,
       merchantName,
+      ...(role === "B" ? { merchantStatus: "PENDING" } : {}),
     },
     select: { id: true, username: true, nickname: true, role: true },
   });

@@ -29,13 +29,14 @@ const GOVERNANCE_GROUPS = [
   {
     label: "治理",
     items: [
-      { href: "/admin/users", label: "用户与角色", description: "账号与权限", icon: UsersRound },
+      { href: "/admin/users", label: "用户管理", description: "账号与状态", icon: UsersRound },
       { href: "/admin/content", label: "内容治理", description: "资源与社区", icon: FileCheck2 },
       { href: "/admin/commerce", label: "商户与交易", description: "商品与订单", icon: Store },
+      { href: "/admin/emergency", label: "应急工单", description: "求助与处置", icon: Siren },
     ],
   },
   {
-    label: "智能与系统",
+    label: "智能运营",
     items: [
       { href: "/admin/ai", label: "AI 运营", description: "问答与模型", icon: Sparkles },
       { href: "/admin/settings", label: "系统设置", description: "环境与安全", icon: Settings },

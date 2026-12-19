@@ -12,7 +12,7 @@ export async function GET() {
   const userId = await getSessionUserId();
 
   const classes = await prisma.experienceClass.findMany({
-    where: { status: "PUBLISHED" },
+    where: { status: "PUBLISHED", merchant: { disabledAt: null, role: "B" } },
     include: experienceClassInclude,
     orderBy: { createdAt: "desc" },
     take: 100,

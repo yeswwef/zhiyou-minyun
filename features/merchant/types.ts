@@ -10,6 +10,7 @@ export type ProductCategoryValue =
   | "STUDYTOUR";
 export type PublishStatusValue = "DRAFT" | "PUBLISHED";
 export type OrderStatusValue = "PENDING" | "PAID" | "VERIFIED" | "CANCELLED";
+export type RefundStatusValue = "NONE" | "REQUESTED" | "APPROVED" | "REJECTED";
 export type EnrollmentStatusValue =
   | "PENDING"
   | "CONFIRMED"
@@ -50,6 +51,19 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
   VERIFIED: "已核销",
   CANCELLED: "已取消",
 };
+
+export const REFUND_STATUS_LABELS: Record<RefundStatusValue, string> = {
+  NONE: "",
+  REQUESTED: "退款申请中",
+  APPROVED: "已退款",
+  REJECTED: "退款被驳回",
+};
+
+/** 订单展示状态：已退款优先于已取消，避免和普通取消混淆。 */
+export function orderStatusLabel(order: { status: OrderStatusValue; refundStatus: RefundStatusValue }) {
+  if (order.refundStatus === "APPROVED") return "已退款";
+  return ORDER_STATUS_LABELS[order.status];
+}
 
 export const ENROLLMENT_STATUS_LABELS: Record<EnrollmentStatusValue, string> = {
   PENDING: "待确认",
@@ -105,10 +119,22 @@ export type OrderDto = {
   remark: string | null;
   paidAt: string | null;
   verifiedAt: string | null;
+  refundStatus: RefundStatusValue;
+  refundReason: string | null;
+  refundedAt: string | null;
+  review: ReviewDto | null;
   createdAt: string;
   product: { id: string; title: string; image: string | null; unit: string | null };
   merchant: MerchantBrief;
   buyer: BuyerBrief;
+};
+
+export type ReviewDto = {
+  id: string;
+  rating: number;
+  content: string;
+  createdAt: string;
+  user: BuyerBrief;
 };
 
 /** 商户端订单：不含核销码（核销码只给买家出示，商户需向顾客索取） */

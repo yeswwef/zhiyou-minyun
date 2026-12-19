@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, XCircle } from "lucide-react";
 import {
-  ORDER_STATUS_LABELS,
   formatPrice,
+  orderStatusLabel,
   type MerchantOrderDto,
   type OrderStatusValue,
 } from "@/features/merchant/types";
@@ -111,6 +111,27 @@ export default function MerchantOrdersPage() {
     load();
   }
 
+  /**
+   * 处理买家的退款申请：同意则取消订单并归还库存，驳回则恢复为已支付。
+   * 接口协作：/api/merchant/orders/${order.id}。
+   */
+  async function decideRefund(order: MerchantOrderDto, action: "refund-approve" | "refund-reject") {
+    const verb = action === "refund-approve" ? "同意退款" : "驳回退款";
+    if (!window.confirm(`确认${verb}订单 ${order.orderNo}？`)) return;
+    const response = await fetch(`/api/merchant/orders/${order.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const payload = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? "操作失败");
+      return;
+    }
+    setError("");
+    load();
+  }
+
   return (
     <div className="space-y-5">
       <div>
@@ -201,7 +222,10 @@ export default function MerchantOrdersPage() {
                   </td>
                   <td className="px-4 py-3 text-right">{formatPrice(order.amount)}</td>
                   <td className={`px-4 py-3 text-center ${STATUS_TONE[order.status]}`}>
-                    {ORDER_STATUS_LABELS[order.status]}
+                    {orderStatusLabel(order)}
+                    {order.refundStatus === "REQUESTED" && (
+                      <span className="block text-[11px] text-amber-600">退款申请中</span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
@@ -213,7 +237,23 @@ export default function MerchantOrdersPage() {
                           <XCircle size={13} /> 取消
                         </button>
                       )}
-                      {order.status === "PAID" && (
+                      {order.status === "PAID" && order.refundStatus === "REQUESTED" && (
+                        <>
+                          <button
+                            className="btn-ghost inline-flex items-center gap-1 py-1 text-xs text-brand"
+                            onClick={() => decideRefund(order, "refund-approve")}
+                          >
+                            同意退款
+                          </button>
+                          <button
+                            className="btn-ghost inline-flex items-center gap-1 py-1 text-xs"
+                            onClick={() => decideRefund(order, "refund-reject")}
+                          >
+                            驳回
+                          </button>
+                        </>
+                      )}
+                      {order.status === "PAID" && order.refundStatus !== "REQUESTED" && (
                         <span className="text-stone-400">待顾客出示核销码</span>
                       )}
                       {(order.status === "VERIFIED" || order.status === "CANCELLED") && (

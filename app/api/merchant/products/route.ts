@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { productInclude, toProductDto } from "@/features/merchant/data";
 import { PRODUCT_CATEGORIES, type ProductCategoryValue } from "@/features/merchant/types";
 
@@ -56,10 +57,9 @@ export async function GET(request: NextRequest) {
  * 依赖当前会话身份，匿名访问和角色限制由下方分支处理。
  */
 export async function POST(request: NextRequest) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const body = await request.json().catch(() => null);
   const title = String(body?.title ?? "").trim();

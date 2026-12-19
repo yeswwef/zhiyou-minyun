@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @module-note app/(c)/resources/[id]/page.tsx
  * 游客端／文旅资源／指定id页面。服务端路由入口负责组装页面或跳转，复杂交互委托给客户端组件。
  */
@@ -21,8 +21,8 @@ export default async function ResourceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const resource = await prisma.resource.findUnique({
-    where: { slug: id },
+  const resource = await prisma.resource.findFirst({
+    where: { slug: id, visible: true },
     include: { tags: { include: { tag: true } } },
   });
 
@@ -33,6 +33,7 @@ export default async function ResourceDetailPage({
   const relatedResources = await prisma.resource.findMany({
     where: {
       type: resource.type,
+      visible: true,
       id: { not: resource.id },
     },
     orderBy: [

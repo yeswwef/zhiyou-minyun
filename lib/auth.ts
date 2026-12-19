@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @module-note lib/auth.ts
  * 公共服务层：被页面或接口复用；涉及数据库、会话和基础设施的逻辑应留在服务端。
  */
@@ -110,6 +110,8 @@ export type SessionUser = {
   merchantPhone: string | null;
   creditCode: string | null;
   merchantIntro: string | null;
+  merchantStatus: string | null;
+  merchantRejectReason: string | null;
   disabledAt: Date | null;
   createdAt: Date;
 };
@@ -131,6 +133,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       merchantPhone: true,
       creditCode: true,
       merchantIntro: true,
+      merchantStatus: true,
+      merchantRejectReason: true,
       disabledAt: true,
       createdAt: true,
     },

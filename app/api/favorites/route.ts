@@ -57,8 +57,8 @@ export async function GET(request: NextRequest) {
 
   const resourceId = request.nextUrl.searchParams.get("resourceId");
   if (resourceId) {
-    const resource = await prisma.resource.findUnique({
-      where: { slug: resourceId },
+    const resource = await prisma.resource.findFirst({
+      where: { slug: resourceId, visible: true },
       select: { id: true },
     });
     if (!resource) {
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
 
   const [favorites, communityFavorites] = await Promise.all([
     prisma.favorite.findMany({
-      where: { userId },
+      where: { userId, resource: { visible: true } },
       include: { resource: { include: { tags: { include: { tag: true } } } } },
       orderBy: { createdAt: "desc" },
     }),
@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "缺少 resourceId" }, { status: 400 });
   }
 
-  const resource = await prisma.resource.findUnique({
-    where: { slug: resourceId },
+  const resource = await prisma.resource.findFirst({
+    where: { slug: resourceId, visible: true },
     select: { id: true },
   });
   if (!resource) {
@@ -146,7 +146,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const resources = await prisma.resource.findMany({
-    where: { slug: { in: resourceIds } },
+    where: { slug: { in: resourceIds }, visible: true },
     select: { id: true },
   });
 

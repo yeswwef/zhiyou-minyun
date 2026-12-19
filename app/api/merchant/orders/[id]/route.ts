@@ -23,7 +23,7 @@ export async function PATCH(
   const { id } = await params;
   const order = await prisma.order.findFirst({
     where: { id, merchantId: userId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, productId: true, quantity: true, refundStatus: true },
   });
   if (!order) {
     return NextResponse.json({ ok: false, error: "订单不存在" }, { status: 404 });
@@ -42,6 +42,33 @@ export async function PATCH(
     const updated = await prisma.order.update({
       where: { id },
       data: { status: "CANCELLED" },
+      include: orderInclude,
+    });
+    return NextResponse.json({ ok: true, item: toMerchantOrderDto(updated) });
+  }
+
+  if (action === "refund-approve" || action === "refund-reject") {
+    if (order.refundStatus !== "REQUESTED") {
+      return NextResponse.json({ ok: false, error: "该订单没有待处理的退款申请" }, { status: 400 });
+    }
+    if (action === "refund-approve") {
+      // 同意退款：订单取消并归还库存，同一事务内完成。
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.product.update({
+          where: { id: order.productId },
+          data: { stock: { increment: order.quantity } },
+        });
+        return tx.order.update({
+          where: { id },
+          data: { status: "CANCELLED", refundStatus: "APPROVED", refundedAt: new Date() },
+          include: orderInclude,
+        });
+      });
+      return NextResponse.json({ ok: true, item: toMerchantOrderDto(updated) });
+    }
+    const updated = await prisma.order.update({
+      where: { id },
+      data: { refundStatus: "REJECTED" },
       include: orderInclude,
     });
     return NextResponse.json({ ok: true, item: toMerchantOrderDto(updated) });

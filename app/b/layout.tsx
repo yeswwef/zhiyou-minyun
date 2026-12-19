@@ -32,17 +32,24 @@ export default function BLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [shopName, setShopName] = useState("");
+  const [merchantStatus, setMerchantStatus] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/me")
       .then((response) => response.json())
       .then(
         (payload: {
-          user: { nickname: string | null; username: string; merchantName: string | null } | null;
+          user: {
+            nickname: string | null;
+            username: string;
+            merchantName: string | null;
+            merchantStatus: string | null;
+          } | null;
         }) => {
           const user = payload.user;
           if (user) {
             setShopName(user.merchantName || user.nickname || user.username);
+            setMerchantStatus(user.merchantStatus ?? null);
           }
         },
       )
@@ -94,7 +101,7 @@ export default function BLayout({ children }: { children: React.ReactNode }) {
             <span className="admin-avatar">商</span>
             <span>
               <b>{shopName || "未登录"}</b>
-              <small>认证商户</small>
+              <small>{merchantStatus === "PENDING" ? "入驻审核中" : merchantStatus === "REJECTED" ? "审核未通过" : "认证商户"}</small>
             </span>
             <button type="button" className="admin-logout" onClick={logout}>
               <LogOut size={15} />退出

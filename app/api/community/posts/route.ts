@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
     validateCommunityImages(files);
 
     const resource = await prisma.resource.findFirst({
-      where: { OR: [{ slug: input.resourceId }, { id: input.resourceId }] },
+      where: { OR: [{ slug: input.resourceId }, { id: input.resourceId }], visible: true },
       select: { id: true },
     });
     if (!resource) {

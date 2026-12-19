@@ -51,7 +51,7 @@ export default async function AdminDashboard() {
 
   const [
     users, roleGroups, resources, posts, hiddenPosts, products, orders, pendingOrders, revenue,
-    pendingBookings, pendingEmergencies, sessions, messages,
+    pendingBookings, pendingEmergencies, pendingRefunds, pendingMerchants, sessions, messages,
     recentOrders, recentPosts, recentEmergencies,
     userDates, postDates, orderDates,
   ] = await Promise.all([
@@ -66,6 +66,8 @@ export default async function AdminDashboard() {
     prisma.order.aggregate({ _sum: { amount: true }, where: { status: { in: ["PAID", "VERIFIED"] } } }),
     prisma.ticketBooking.count({ where: { status: "CONFIRMED" } }),
     prisma.emergencyRequest.count({ where: { status: "pending" } }),
+    prisma.order.count({ where: { refundStatus: "REQUESTED" } }),
+    prisma.user.count({ where: { role: "B", merchantStatus: "PENDING" } }),
     prisma.chatSession.count(),
     prisma.chatMessage.count(),
     prisma.order.findMany({
@@ -145,10 +147,10 @@ export default async function AdminDashboard() {
           <div className="admin-recent-list">
             {recentOrders.map((order) => (
               <div key={order.id}>
-                <span className={`admin-status-dot ${order.status.toLowerCase()}`} />
+                <span className={`admin-status-dot ${order.refundStatus === "APPROVED" ? "cancelled" : order.status.toLowerCase()}`} />
                 <div><b>{order.product.title}</b><small>{order.buyer.nickname || order.buyer.username} · {order.orderNo}</small></div>
                 <time>{new Date(order.createdAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
-                <em>{ORDER_STATUS[order.status] ?? order.status}</em>
+                <em>{order.refundStatus === "APPROVED" ? "已退款" : order.refundStatus === "REQUESTED" ? "退款申请中" : ORDER_STATUS[order.status] ?? order.status}</em>
               </div>
             ))}
             {!recentOrders.length && <div className="admin-empty-row">暂无商城订单</div>}
@@ -160,11 +162,13 @@ export default async function AdminDashboard() {
           <div className="admin-operation-lines">
             <p><span>待核销票务预约</span><b><CalendarClock size={14}/>{pendingBookings} 单</b></p>
             <p><span>待支付商城订单</span><b><Store size={14}/>{pendingOrders} 笔</b></p>
+            <p><span>待处理退款申请</span><b className={pendingRefunds ? "" : "muted"}><Wallet size={14}/>{pendingRefunds} 笔</b></p>
+            <p><span>待审核商户入驻</span><b className={pendingMerchants ? "" : "muted"}><Store size={14}/>{pendingMerchants} 家</b></p>
             <p><span>待响应应急工单</span><b className={pendingEmergencies ? "" : "muted"}><CircleAlert size={14}/>{pendingEmergencies} 条</b></p>
             <p><span>隐藏社区内容</span><b className={hiddenPosts ? "" : "muted"}><ShieldCheck size={14}/>{hiddenPosts} 篇</b></p>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <Link className="admin-quick-link primary" href="/admin/users">用户与角色</Link>
+            <Link className="admin-quick-link primary" href="/admin/users">用户管理</Link>
             <Link className="admin-quick-link" href="/admin/commerce">商户与交易</Link>
             <Link className="admin-quick-link" href="/admin/content">内容治理</Link>
             <Link className="admin-quick-link" href="/admin/ai">AI 运营</Link>

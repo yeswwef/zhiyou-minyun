@@ -27,6 +27,7 @@ export default async function NewCommunityPostPage({
   if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
 
   const resources = await prisma.resource.findMany({
+    where: { visible: true },
     orderBy: [{ type: "asc" }, { recommendationWeight: "desc" }],
     select: { slug: true, title: true, type: true, image: true },
   });
