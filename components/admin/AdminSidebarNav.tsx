@@ -11,7 +11,6 @@ import {
   FileCheck2,
   LayoutDashboard,
   MapPinned,
-  Settings,
   Siren,
   Sparkles,
   Store,
@@ -39,7 +38,6 @@ const GOVERNANCE_GROUPS = [
     label: "智能运营",
     items: [
       { href: "/admin/ai", label: "AI 运营", description: "问答与模型", icon: Sparkles },
-      { href: "/admin/settings", label: "系统设置", description: "环境与安全", icon: Settings },
     ],
   },
 ] as const;

@@ -91,3 +91,9 @@
 - 调整: 冲突文件手动融合（后台 users/content/commerce、admin layout、AdminSidebarNav、lib/auth、auth/register、resources/[id]、shop/[id]）；新增 Review/merchantStatus/refundStatus/AuditLog 模型与 3 个迁移；更新部署 SQL 为 29 张表；保留 settings 页面，合并 admin emergency 双入口
 - 验证: npm run typecheck、npm run lint、npm run build 通过（84 个页面/路由）；本地数据库迁移完成；/home、/resources、/ask、/plan、/recognition、/help、/tickets、/shop、/learn、/community、/profile 及管理端页面 200；管理员/商户/游客关键 API 冒烟通过
 - 备份: 分支 backup/ui-local-20261219、tag backup-ui-local-20261219、dist/backup 压缩包
+
+[2026-12-19 12:35] chore: 平台治理端对齐队友版本
+- 文件: app/admin/(governance)/settings/page.tsx、components/admin/AdminSidebarNav.tsx、AGENTS.md、README.md
+- 原因: 用户要求平台治理端与队友版本完全一致，同时保留本地 UI（A 方案主题、登录视频、透明卡）
+- 调整: 删除队友版本没有的 /admin/settings 页面及侧栏入口；同步移除 AGENTS/README 引用；保留本地认证 v2、AdminLogoutButton、管理员页面错误提示和侧栏 prefetch=false 修复
+- 验证: 清理 .next 后 npm run typecheck、lint、build 通过；构建 83 个页面/路由
