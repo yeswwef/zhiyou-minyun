@@ -12,8 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 > 本文件面向接手本仓库的开发者/代理。**代码是唯一事实来源**；README、docs 与历史文档可能落后于实现，遇到冲突以 `app/`、`features/`、`lib/`、`prisma/` 的实际代码为准。
 >
-> 当前快照（2026-12-19）：44 个 `page.tsx`、68 个 `app/api/**/route.ts`（95 个 HTTP 方法）、28 个 Prisma 模型、10 个 `features/*` 业务模块。
-> 2026-12-19 已合并队友的商品评价、退款、商户入驻审核、内容审核与平台审计日志；本地 A 方案 UI、登录视频背景与认证修复保留。
+> 当前快照（2026-12-21）：45 个 `page.tsx`、74 个 `app/api/**/route.ts`（102 个 HTTP 方法）、28 个 Prisma 模型、10 个 `features/*` 业务模块。
+> 2026-12-19 已合并队友的商品评价、退款、商户入驻审核、内容审核与平台审计日志；2026-12-21 再合并场馆/票务项目/时段编辑、应急处置记录、退款驳回原因、商户导出与重新提交入驻等升级；本地 A 方案 UI、登录视频背景与认证修复保留。
 > 任何业务代码变更后，必须在根目录 `项目修改记录.log` 追加记录，并同步更新本文件中受影响的结构/接口说明。
 
 ---
@@ -58,11 +58,11 @@ app/
   (c)/                       游客端页面（无统一强制登录）
     home/ resources/ ask/ plan/ recognition/ help/
     tickets/ shop/ learn/ community/ profile/ login/ feature/
-  b/                         商户端（client shell + 5 个页面）
+  b/                         商户端（服务端鉴权 + MerchantShell + 5 个页面 + /b 重定向）
   admin/
     (governance)/            ADMIN：dashboard/users/content/commerce/ai
     (service)/               TICKET_ADMIN：tickets/bookings/emergency
-  api/                       68 个 route.ts，见第 8 节
+  api/                       74 个 route.ts，见第 8 节
 features/                    领域组件与前端逻辑（10 个模块）
   ai-chat/                   问答展示、SSE 客户端、引用卡片
   community/                 帖子/评论/点赞/收藏/关注/表单校验
@@ -83,7 +83,7 @@ docs/                        数据库、RAG、源码导航文档
 deploy/                      宝塔部署模板与说明
 ```
 
-### 3.1 页面职责（44 个）
+### 3.1 页面职责（45 个）
 
 **游客端（C）**
 
@@ -106,7 +106,7 @@ deploy/                      宝塔部署模板与说明
 | `/login` | 四端登录/注册，`endpoint` 选端、`next` 回跳 |
 | `/feature/[slug]` | 静态功能说明占位页 |
 
-**商户端（B）**：`/b/dashboard`、`/b/products`、`/b/orders`、`/b/studio`、`/b/settings`。
+**商户端（B）**：`/b`（重定向工作台）、`/b/dashboard`、`/b/products`、`/b/orders`、`/b/studio`、`/b/settings`；`app/b/layout.tsx` 做服务端身份校验，页面使用 `components/merchant/MerchantShell.tsx`。
 
 **平台治理（ADMIN）**：`/admin/dashboard`、`/admin/users`、`/admin/content`、`/admin/commerce`、`/admin/ai`。
 
@@ -164,7 +164,7 @@ npm run rag:test
 ### 4.4 生产/宝塔
 
 - 宝塔部署详细步骤见 `deploy/README-宝塔部署.md`；模板：`deploy/env.production.example`、`deploy/ecosystem.config.cjs`、`deploy/nginx-zhiyou.conf.example`。
-- 生产必须 HTTPS：`app/api/auth/login/route.ts` 在 `NODE_ENV=production` 下给 Cookie 加 `secure`，HTTP 下登录不会保存。若暂时用 HTTP，只能临时在 Nginx 加 `proxy_cookie_flags ... nosecure`，不能作为长期方案。
+- 生产建议 HTTPS：登录/注册按请求的 `X-Forwarded-Proto`（缺失时用请求协议）决定 Cookie 的 `Secure`；正式域名仍应启用 HTTPS。
 - 反向代理需 `proxy_buffering off`、`proxy_read_timeout 300s`、`client_max_body_size 12m`（AI SSE/识景/上传）。
 - 完整 SQL 导入的库不要再跑 `prisma migrate deploy`；迁移历史与 SQL 二选一。
 
@@ -202,9 +202,9 @@ npm run rag:test
 | 资源/行程 | `Resource`、`Tag`、`ResourceTag`、`Favorite`、`ResourceView`、`Trip`、`SharedPlan` | Resource 以 `slug` 对外；类型 SCENIC/FOOD/ICH；`visible` 控制公开；`Favorite`、`ResourceView` 复合唯一；`Trip.items` 为 JSON；`SharedPlan.plan` 为 JSON 快照、无外键 |
 | 社区 | `CommunityPost`、`CommunityPostImage`、`CommunityPostLike`、`CommunityPostFavorite`、`CommunityComment` | 帖子类型 CHECKIN/REVIEW；状态 PUBLISHED/HIDDEN；点赞/收藏复合唯一 |
 | AI | `ChatSession`、`ChatMessage` | `ChatSession.userId` 可空（匿名会话不落库；登录会话归属校验）；消息含引用 JSON |
-| 交易 | `Product`、`Order`、`Review`、`StudioWork`、`ExperienceClass`、`ClassEnrollment` | 金额一律整数**分**；商品五类 HOMESTAY/DINING/HANDICRAFT/SOUVENIR/STUDYTOUR；Order 状态 PENDING/PAID/VERIFIED/CANCELLED，`refundStatus`：NONE/REQUESTED/APPROVED/REJECTED；`orderNo`、`verifyCode` 唯一；Review 一单一评、`hidden` 隐藏审核 |
+| 交易 | `Product`、`Order`、`Review`、`StudioWork`、`ExperienceClass`、`ClassEnrollment` | 金额一律整数**分**；商品五类 HOMESTAY/DINING/HANDICRAFT/SOUVENIR/STUDYTOUR；Order 状态 PENDING/PAID/VERIFIED/CANCELLED，`refundStatus`：NONE/REQUESTED/APPROVED/REJECTED，`refundRejectReason` 保存商户驳回原因；`orderNo`、`verifyCode` 唯一；Review 一单一评、`hidden` 隐藏审核 |
 | 平台治理 | `AuditLog` | `actorId/actorName/action/entity/entityId/detail`，记录管理员审核与退款操作 |
-| 票务/应急 | `Venue`、`TicketItem`、`TicketSlot`、`TicketBooking`、`EmergencyRequest` | 场馆 SCENIC/MUSEUM/PERFORMANCE；场次容量/已约人数；预约含核销码；`EmergencyRequest.userId` 只做逻辑关联（无外键） |
+| 票务/应急 | `Venue`、`TicketItem`、`TicketSlot`、`TicketBooking`、`EmergencyRequest` | 场馆 SCENIC/MUSEUM/PERFORMANCE；场次容量/已约人数；预约含核销码；`EmergencyRequest.handleNote`/`handledByName`/`handledAt` 记录处置说明；`EmergencyRequest.userId` 只做逻辑关联（无外键） |
 
 > `order` 是 MySQL 保留字，原生 SQL 必须反引号。`prisma/schema.prisma` 是模型权威；迁移在 `prisma/migrations/`。
 
@@ -218,7 +218,7 @@ npm run rag:test
 - 注册：`auth/register` 仅允许 B/C；商户必须 `merchantName`，新注册商户初始 `merchantStatus=PENDING`。
 - 读取：`getSessionUser()`（`lib/auth.ts`）返回用户/商户资料并检查 `disabledAt`；API 常用 `getSessionUserId()`。
 - 守卫：`lib/roles.ts` 的 `guardVisitor()`（仅 C）、`guardAdmin()`（仅 ADMIN）、`guardTicketAdmin()`（仅 TICKET_ADMIN）、`guardAdminOrTicket()`（ADMIN/TICKET_ADMIN）、`guardMerchant()`（B 且审核通过）。
-- 页面拦截：`app/admin/layout.tsx` 总闸；`(governance)` 仅 ADMIN，`(service)` 仅 TICKET_ADMIN；B 端 layout 是 client shell，权限主要在 API。
+- 页面拦截：`app/admin/layout.tsx` 总闸；`(governance)` 仅 ADMIN，`(service)` 仅 TICKET_ADMIN；B 端 layout 做服务端登录与角色校验，页面套 `components/merchant/MerchantShell.tsx`；API 仍各自校验。
 - 当前没有 `middleware.ts`，不要假设有全局拦截；每个需要保护的路由/页面自行判断。
 
 ### 7.2 资源 → 收藏 → 行程
@@ -273,15 +273,17 @@ npm run rag:test
 - 商户端 `/b/products`、`/b/orders`、`/b/studio` 管理商品、核销、作品/课程；核销用 `/api/merchant/orders/verify`。
 - 金额单位为分；展示统一走 `features/merchant/data.ts` 的 `formatPrice`。
 - 订单评价：`POST /api/orders/[id]/review`（单笔订单只能评价一次）；商品详情接口返回 `reviews`/`reviewStats`。
-- 退款：订单的 `refundStatus` 为 NONE/REQUESTED/APPROVED/REJECTED；商户端处理退款，平台管理员在 `/admin/commerce` 审核，操作写入 `AuditLog`。
-- 商户入驻：新商户 `merchantStatus=PENDING`，平台管理员在 `/admin/users` 审核/驳回；`guardMerchant` 拦截未通过入驻的商户。
+- 退款：订单的 `refundStatus` 为 NONE/REQUESTED/APPROVED/REJECTED，`refundRejectReason` 保存商户驳回原因；商户端处理退款，游客可见驳回原因，平台管理员在 `/admin/commerce` 审核，操作写入 `AuditLog`。
+- 商户入驻：新商户 `merchantStatus=PENDING`，平台管理员在 `/admin/users` 审核/驳回；`guardMerchant` 拦截未通过入驻的商户；被驳回商户可通过 `/api/merchant/reapply` 重新提交资料，并支持 `/api/merchant/upload` 上传入驻凭证。
+- 商户端订单/报名支持 CSV 导出（`orders/export`、`enrollments/export`）；`/b/layout` 服务端拦截，`MerchantShell` 统一导航。
 
 ### 7.8 票务与应急
 
 - `/tickets`、`/tickets/[id]` 读 `/api/tickets*`，经 `features/tickets/resilience.ts` 内存 + Redis 缓存，响应头带 `X-Ticket-Cache`；公开只返回未来且 OPEN 的时段。
 - `/tickets/[id]` → `POST /api/bookings`：限流（用户 6/10s、IP 20/10s、场次 100/1s）→ 并发准入（4 并发、120 排队、2s 超时）→ 事务内原生 `UPDATE ... WHERE bookedCount + n <= capacity` → 写 `TicketBooking`；失败 409/503。
 - 取消 `PATCH /api/bookings/[id]` 回补库存；商户/景点核销分别用 `/api/merchant/orders/verify` 与 `/api/admin/bookings/verify`。
-- `/help` 设施/天气走 `/api/help/*`；应急 `POST /api/help/emergency` 写 `EmergencyRequest`（8KB 上限）；TICKET_ADMIN 在 `/admin/emergency` 处置并显示待处理红点。
+- `/help` 设施/天气走 `/api/help/*`；应急 `POST /api/help/emergency` 写 `EmergencyRequest`（8KB 上限）；TICKET_ADMIN 在 `/admin/emergency` 处置并显示待处理红点，`handleNote`/`handledByName`/`handledAt` 记录处置信息。
+- 景点服务端支持编辑场馆信息、票务项目与场次时段（含单场次编辑接口 `/api/admin/tickets/[id]/slots/[slotId]`），修改前校验管理员权限与归属。
 
 ### 7.9 管理端
 
@@ -294,7 +296,7 @@ npm run rag:test
 
 ## 8. API 与权限
 
-### 8.1 路由分组（`app/api`，68 个 route.ts / 95 方法）
+### 8.1 路由分组（`app/api`，74 个 route.ts / 102 方法）
 
 ```text
 auth/{login,register,logout,me,change-password}
@@ -310,9 +312,11 @@ orders; orders/[id]; orders/[id]/review
 classes; classes/[id]/enroll
 tickets; tickets/[id]; bookings; bookings/[id]
 merchant/{dashboard,products,products/[id],classes,classes/[id],
-          works,works/[id],orders,orders/[id],orders/verify,enrollments,enrollments/[id]}
-admin/{ai,commerce,content,users,venues,tickets,tickets/[id],tickets/[id]/slots,
-       bookings,bookings/verify,emergency,content/posts/[id],content/comments/[id]}
+          works,works/[id],orders,orders/[id],orders/verify,orders/export,
+          enrollments,enrollments/[id],enrollments/export,reapply,upload}
+admin/{ai,commerce,content,users,venues,venues/[id],tickets,tickets/[id],
+       tickets/[id]/slots,tickets/[id]/slots/[slotId],bookings,bookings/verify,
+       emergency,content/posts/[id],content/comments/[id]}
 help/{facilities,weather,emergency}
 profile/summary; works; health
 ```
@@ -371,12 +375,12 @@ npm run dev            # 手工验证受影响页面
 
 - **RAG 数据不在仓库**：`fuzhou_rag/` 与 `.data/rag/index.json` 默认不入库；新环境必须复制知识库并重新 ingest，否则 `/ask` 降级/拒答。README 的“克隆即可用 AI”不成立。
 - **地图需要两套 Key**：`AMAP_WEB_KEY`（服务端）与 `NEXT_PUBLIC_AMAP_JS_KEY`+安全密钥（浏览器）；`NEXT_PUBLIC_*` 构建时注入。
-- **HTTP 下 Secure Cookie**：生产 `secure` Cookie 在纯 HTTP 不保存；正式环境必须域名+HTTPS。
+- **Secure Cookie**：登录/注册按请求的 `X-Forwarded-Proto`（缺失时用请求协议）设置 Cookie Secure；正式环境仍必须域名+HTTPS。
 - **匿名问答**：不落库、不跨轮；前端会提示“未保存”；按 IP 限流，不能当登录态使用。
 - **`crypto.randomUUID` 回退**：`lib/client-id.ts` 为 HTTP 非安全上下文保留 fallback，不要删除。
 - **本地磁盘上传**：`public/uploads` 只适合单机；多实例/容器要换对象存储。
 - **无 middleware**：权限是分散的；新增受保护页面必须自己在 layout/route 加守卫。
-- **商户 API 缺口**：见 8.2，新增/修改商户接口时优先补角色校验。
+- **商户 API 守卫**：读取接口用 `guardMerchantRead()`，写接口用 `guardMerchant()`；新增/修改商户接口时要继续补齐角色与入驻状态校验。
 - **构建内存**：Next 16 + Turbopack 在 1.7G 云机构建可能 OOM；生产构建建议 4G+ 或本地构建后上传 `.next`，不要反复在低内存机重试。
 
 ---

@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { productInclude, toProductDto } from "@/features/merchant/data";
 import { PRODUCT_CATEGORIES, type ProductCategoryValue } from "@/features/merchant/types";
 
@@ -19,10 +19,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const existing = await prisma.product.findFirst({
@@ -88,10 +87,9 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const existing = await prisma.product.findFirst({
@@ -100,6 +98,15 @@ export async function DELETE(
   });
   if (!existing) {
     return NextResponse.json({ ok: false, error: "商品不存在" }, { status: 404 });
+  }
+
+  // 已产生订单的商品不删除，保留下单历史，可改为下架。
+  const orderCount = await prisma.order.count({ where: { productId: id } });
+  if (orderCount > 0) {
+    return NextResponse.json(
+      { ok: false, error: `该商品已有 ${orderCount} 笔订单，不能删除，请改为下架` },
+      { status: 400 },
+    );
   }
 
   await prisma.product.delete({ where: { id } });

@@ -4,8 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
-import { guardMerchant } from "@/lib/roles";
+import { guardMerchant, guardMerchantRead } from "@/lib/roles";
 import { studioWorkInclude, toStudioWorkDto } from "@/features/merchant/data";
 
 /**
@@ -14,10 +13,9 @@ import { studioWorkInclude, toStudioWorkDto } from "@/features/merchant/data";
  * 依赖当前会话身份，匿名访问和角色限制由下方分支处理。
  */
 export async function GET() {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchantRead();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const works = await prisma.studioWork.findMany({
     where: { merchantId: userId },

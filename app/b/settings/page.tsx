@@ -6,6 +6,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type MeUser = {
   id: string;
@@ -18,6 +19,8 @@ type MeUser = {
   merchantPhone: string | null;
   creditCode: string | null;
   merchantIntro: string | null;
+  merchantStatus: string | null;
+  merchantRejectReason: string | null;
   createdAt: string;
 };
 
@@ -26,8 +29,10 @@ type MeUser = {
  * 接口协作：/api/auth/me、/api/auth/change-password。
  */
 export default function MerchantSettingsPage() {
+  const router = useRouter();
   const [user, setUser] = useState<MeUser | null>(null);
   const [checked, setChecked] = useState(false);
+  const [reapplyBusy, setReapplyBusy] = useState(false);
 
   const [nickname, setNickname] = useState("");
   const [merchantName, setMerchantName] = useState("");
@@ -103,9 +108,28 @@ export default function MerchantSettingsPage() {
       setCreditCode(payload.user.creditCode ?? "");
       setMerchantIntro(payload.user.merchantIntro ?? "");
       setProfileMsg("资料已更新");
+      // 刷新服务端布局，让顶栏的店铺名称与审核状态立即同步。
+      router.refresh();
     } else {
       setProfileErr(payload.error ?? "更新失败");
     }
+  }
+
+  /** 被驳回后重新提交入驻审核：状态回到待审核。 */
+  async function reapply() {
+    setProfileErr("");
+    setProfileMsg("");
+    setReapplyBusy(true);
+    const response = await fetch("/api/merchant/reapply", { method: "POST" });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    setReapplyBusy(false);
+    if (!response.ok) {
+      setProfileErr(payload.error ?? "提交失败，请稍后重试");
+      return;
+    }
+    setUser((current) => (current ? { ...current, merchantStatus: "PENDING", merchantRejectReason: null } : current));
+    setProfileMsg("已重新提交审核，请等待平台审核");
+    router.refresh();
   }
 
   /**
@@ -181,11 +205,36 @@ export default function MerchantSettingsPage() {
               {new Date(user.createdAt).toLocaleString("zh-CN")}
             </dd>
           </div>
+          <div>
+            <dt className="text-stone-400">入驻审核状态</dt>
+            <dd className="mt-1">
+              {user.role !== "B"
+                ? "—"
+                : user.merchantStatus === "PENDING"
+                  ? "审核中"
+                  : user.merchantStatus === "REJECTED"
+                    ? "未通过"
+                    : "已通过"}
+            </dd>
+          </div>
         </dl>
       </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">
         <h2 className="text-sm font-semibold">店铺信息</h2>
+        {user.role === "B" && user.merchantStatus === "REJECTED" && (
+          <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p>入驻审核未通过：{user.merchantRejectReason || "请补充店铺资料后重新提交"}</p>
+            <button
+              type="button"
+              onClick={reapply}
+              disabled={reapplyBusy}
+              className="mt-2 rounded bg-[#b84434] px-3 py-1.5 text-xs text-white disabled:opacity-60"
+            >
+              {reapplyBusy ? "提交中……" : "完善资料后重新提交审核"}
+            </button>
+          </div>
+        )}
         <form onSubmit={saveProfile} className="mt-4 grid max-w-2xl gap-4">
           {user.role === "B" ? (
             <>

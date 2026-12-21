@@ -121,6 +121,7 @@ export type OrderDto = {
   verifiedAt: string | null;
   refundStatus: RefundStatusValue;
   refundReason: string | null;
+  refundRejectReason: string | null;
   refundedAt: string | null;
   review: ReviewDto | null;
   createdAt: string;

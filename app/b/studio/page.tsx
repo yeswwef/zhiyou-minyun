@@ -5,7 +5,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import {
   ENROLLMENT_STATUS_LABELS,
   formatPrice,
@@ -78,6 +78,10 @@ export default function MerchantStudioPage() {
   const [classFilter, setClassFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [enrollQuery, setEnrollQuery] = useState("");
+  const [enrollStatus, setEnrollStatus] = useState<"" | EnrollmentStatusValue>("");
 
   const loadWorks = useCallback(() => {
     fetch("/api/merchant/works")
@@ -190,13 +194,97 @@ export default function MerchantStudioPage() {
    * 输入：id、value；类型与可选项见函数签名。
    */
   async function updateEnrollment(id: string, value: EnrollmentStatusValue) {
-    await fetch(`/api/merchant/enrollments/${id}`, {
+    setError("");
+    setMessage("");
+    const response = await fetch(`/api/merchant/enrollments/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: value }),
     });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? "操作失败");
+      return;
+    }
+    setMessage(`报名状态已更新为「${ENROLLMENT_STATUS_LABELS[value]}」`);
     loadEnrollments();
   }
+
+  /** 上传作品或课程封面图片并回填地址。 */
+  async function uploadImage(target: "work" | "class", file: File) {
+    setUploading(true);
+    setError("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/merchant/upload", { method: "POST", body: formData });
+      const payload = (await response.json()) as { url?: string; error?: string };
+      if (!response.ok || !payload.url) throw new Error(payload.error ?? "图片上传失败");
+      if (target === "work") setWorkForm((current) => ({ ...current, image: payload.url as string }));
+      else setClassForm((current) => ({ ...current, image: payload.url as string }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "图片上传失败");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  /** 删除作品前确认并提示结果。 */
+  async function removeWork(work: StudioWorkDto) {
+    if (!window.confirm(`确认删除作品「${work.title}」？删除后不可恢复。`)) return;
+    setError("");
+    setMessage("");
+    const response = await fetch(`/api/merchant/works/${work.id}`, { method: "DELETE" });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? "删除失败");
+      return;
+    }
+    setMessage("作品已删除");
+    loadWorks();
+  }
+
+  /** 切换课程上下架并提示结果。 */
+  async function toggleClassStatus(item: ExperienceClassDto) {
+    const next = item.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    setError("");
+    setMessage("");
+    const response = await fetch(`/api/merchant/classes/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: next }),
+    });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? "操作失败");
+      return;
+    }
+    setMessage(next === "PUBLISHED" ? "课程已上架" : "课程已下架");
+    loadClasses();
+  }
+
+  /** 删除课程前确认并提示结果（已有报名的课程会被拒绝）。 */
+  async function removeClass(item: ExperienceClassDto) {
+    const tip = item.enrollmentCount > 0 ? "该课程已有报名记录，删除会被拒绝，建议改为下架。" : "删除后不可恢复。";
+    if (!window.confirm(`确认删除课程「${item.title}」？${tip}`)) return;
+    setError("");
+    setMessage("");
+    const response = await fetch(`/api/merchant/classes/${item.id}`, { method: "DELETE" });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? "删除失败");
+      return;
+    }
+    setMessage("课程已删除");
+    loadClasses();
+  }
+
+  const visibleEnrollments = enrollments.filter((item) => {
+    if (enrollStatus && item.status !== enrollStatus) return false;
+    const keyword = enrollQuery.trim().toLowerCase();
+    if (!keyword) return true;
+    return `${item.user.nickname ?? ""}${item.user.username}${item.contact ?? ""}${item.remark ?? ""}${item.class.title}`.toLowerCase().includes(keyword);
+  });
 
   return (
     <div className="space-y-5">
@@ -223,6 +311,7 @@ export default function MerchantStudioPage() {
         ))}
       </div>
 
+      {message && <p className="text-xs text-tea">{message}</p>}
       {error && <p className="text-xs text-brand">{error}</p>}
 
       {tab === "works" && (
@@ -268,15 +357,32 @@ export default function MerchantStudioPage() {
                   onChange={(e) => setWorkForm({ ...workForm, description: e.target.value })}
                 />
               </label>
-              <label className="md:col-span-2">
-                <span className="mb-1 block text-xs text-stone-500">图片地址（可选）</span>
+              <div className="md:col-span-2">
+                <span className="mb-1 block text-xs text-stone-500">图片（可选）</span>
                 <input
                   className="input"
                   value={workForm.image}
                   onChange={(e) => setWorkForm({ ...workForm, image: e.target.value })}
-                  placeholder="/images/zhenhailou.jpg"
+                  placeholder="/images/zhenhailou.jpg 或点击下方上传"
                 />
-              </label>
+                <div className="mt-2 flex items-center gap-2 text-xs">
+                  <label className="btn-ghost inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs">
+                    <Upload size={13} />{uploading ? "上传中……" : "上传图片"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadImage("work", file);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <span className="text-stone-400">支持 JPG/PNG/WebP，单张不超过 5MB</span>
+                </div>
+              </div>
               <div className="flex gap-2 md:col-span-2">
                 <button className="btn" type="submit" disabled={busy}>
                   {busy ? "保存中……" : workForm.id ? "保存修改" : "发布作品"}
@@ -322,10 +428,7 @@ export default function MerchantStudioPage() {
                       </button>
                       <button
                         className="btn-ghost inline-flex items-center justify-center px-3 py-1.5 text-brand"
-                        onClick={async () => {
-                          await fetch(`/api/merchant/works/${work.id}`, { method: "DELETE" });
-                          loadWorks();
-                        }}
+                        onClick={() => removeWork(work)}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -423,15 +526,32 @@ export default function MerchantStudioPage() {
                   <option value="DRAFT">草稿</option>
                 </select>
               </label>
-              <label className="md:col-span-2">
-                <span className="mb-1 block text-xs text-stone-500">图片地址（可选）</span>
+              <div className="md:col-span-2">
+                <span className="mb-1 block text-xs text-stone-500">图片（可选）</span>
                 <input
                   className="input"
                   value={classForm.image}
                   onChange={(e) => setClassForm({ ...classForm, image: e.target.value })}
-                  placeholder="/images/molihua.jpg"
+                  placeholder="/images/molihua.jpg 或点击下方上传"
                 />
-              </label>
+                <div className="mt-2 flex items-center gap-2 text-xs">
+                  <label className="btn-ghost inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs">
+                    <Upload size={13} />{uploading ? "上传中……" : "上传图片"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadImage("class", file);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <span className="text-stone-400">支持 JPG/PNG/WebP，单张不超过 5MB</span>
+                </div>
+              </div>
               <div className="flex gap-2 md:col-span-2">
                 <button className="btn" type="submit" disabled={busy}>
                   {busy ? "保存中……" : classForm.id ? "保存修改" : "发布课程"}
@@ -467,6 +587,9 @@ export default function MerchantStudioPage() {
                       <td className="px-4 py-3 text-right">{formatPrice(item.price)}</td>
                       <td className="px-4 py-3 text-right">
                         {item.enrollmentCount}/{item.capacity}
+                        {item.enrollmentCount >= item.capacity && (
+                          <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">已满</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={item.status === "PUBLISHED" ? "text-tea" : "text-stone-400"}>
@@ -477,16 +600,7 @@ export default function MerchantStudioPage() {
                         <div className="flex justify-end gap-2">
                           <button
                             className="btn-ghost py-1 text-xs"
-                            onClick={async () => {
-                              await fetch(`/api/merchant/classes/${item.id}`, {
-                                method: "PATCH",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                  status: item.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED",
-                                }),
-                              });
-                              loadClasses();
-                            }}
+                            onClick={() => toggleClassStatus(item)}
                           >
                             {item.status === "PUBLISHED" ? "下架" : "上架"}
                           </button>
@@ -511,10 +625,7 @@ export default function MerchantStudioPage() {
                           </button>
                           <button
                             className="btn-ghost inline-flex items-center px-3 py-1 text-brand"
-                            onClick={async () => {
-                              await fetch(`/api/merchant/classes/${item.id}`, { method: "DELETE" });
-                              loadClasses();
-                            }}
+                            onClick={() => removeClass(item)}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -535,7 +646,7 @@ export default function MerchantStudioPage() {
 
       {tab === "enrollments" && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label className="text-xs text-stone-500">按课程筛选</label>
             <select
               className="input max-w-xs"
@@ -549,9 +660,33 @@ export default function MerchantStudioPage() {
                 </option>
               ))}
             </select>
+            <input
+              className="input max-w-xs"
+              value={enrollQuery}
+              onChange={(e) => setEnrollQuery(e.target.value)}
+              placeholder="搜索学员、联系方式或课程"
+            />
+            <select
+              className="input max-w-36"
+              value={enrollStatus}
+              onChange={(e) => setEnrollStatus(e.target.value as "" | EnrollmentStatusValue)}
+              aria-label="按报名状态筛选"
+            >
+              <option value="">全部状态</option>
+              <option value="PENDING">待确认</option>
+              <option value="CONFIRMED">已确认</option>
+              <option value="ATTENDED">已参加</option>
+              <option value="CANCELLED">已取消</option>
+            </select>
+            <a
+              href={`/api/merchant/enrollments/export${classFilter ? `?classId=${encodeURIComponent(classFilter)}` : ""}`}
+              className="btn-ghost ml-auto inline-flex items-center gap-1 py-1.5 text-xs"
+            >
+              <Download size={13} /> 导出 CSV
+            </a>
           </div>
 
-          {enrollments.length ? (
+          {visibleEnrollments.length ? (
             <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
               <table className="w-full min-w-[40rem] text-xs">
                 <thead className="bg-stone-50 text-stone-500">
@@ -559,16 +694,20 @@ export default function MerchantStudioPage() {
                     <th className="px-4 py-3 text-left font-normal">游客</th>
                     <th className="px-4 py-3 text-left font-normal">课程</th>
                     <th className="px-4 py-3 text-left font-normal">联系方式</th>
+                    <th className="px-4 py-3 text-left font-normal">备注</th>
+                    <th className="px-4 py-3 text-left font-normal">报名时间</th>
                     <th className="px-4 py-3 text-center font-normal">状态</th>
                     <th className="px-4 py-3 text-right font-normal">操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {enrollments.map((item) => (
+                  {visibleEnrollments.map((item) => (
                     <tr key={item.id} className="border-t border-stone-100">
                       <td className="px-4 py-3">{item.user.nickname || item.user.username}</td>
                       <td className="px-4 py-3 text-stone-500">{item.class.title}</td>
                       <td className="px-4 py-3 text-stone-500">{item.contact || "—"}</td>
+                      <td className="px-4 py-3 text-stone-500">{item.remark || "—"}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-stone-500">{new Date(item.createdAt).toLocaleString("zh-CN")}</td>
                       <td className="px-4 py-3 text-center">
                         {ENROLLMENT_STATUS_LABELS[item.status]}
                       </td>

@@ -92,6 +92,25 @@ export async function guardAdminOrTicket(): Promise<GuardResult> {
   return { ok: true, userId };
 }
 
+/** 商户读取守卫：只要求 B 端账号，审核中的店铺仍可查看自己的数据。 */
+export async function guardMerchantRead(): Promise<GuardResult> {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 }) };
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, disabledAt: true },
+  });
+  if (!user || user.disabledAt) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "账号不可用，请重新登录" }, { status: 401 }) };
+  }
+  if (user.role !== "B") {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "当前账号不是商户账号" }, { status: 403 }) };
+  }
+  return { ok: true, userId };
+}
+
 /**
  * 商户守卫：要求 B 端账号且入驻审核通过。
  * 存量商户迁移时已置为 APPROVED，因此仅在明确处于待审核 / 被驳回时拦截。

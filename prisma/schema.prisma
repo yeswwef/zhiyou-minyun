@@ -420,6 +420,7 @@ model Order {
   verifiedAt DateTime?
   refundStatus String    @default("NONE") // NONE / REQUESTED / APPROVED / REJECTED
   refundReason String?   @db.Text
+  refundRejectReason String? @db.Text // 商户驳回退款的原因
   refundedAt DateTime?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
@@ -608,6 +609,8 @@ model EmergencyRequest {
   note      String?   @db.Text
   phone     String?
   status    String    @default("pending") // pending / handled / closed
+  handleNote String?  @db.Text // 管理员处置说明
+  handledByName String? // 处置人显示名
   createdAt DateTime  @default(now())
   handledAt DateTime?
 

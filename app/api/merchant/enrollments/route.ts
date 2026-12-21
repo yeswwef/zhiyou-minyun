@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant, guardMerchantRead } from "@/lib/roles";
 import { enrollmentInclude, toEnrollmentDto } from "@/features/merchant/data";
 
 const STATUSES = ["PENDING", "CONFIRMED", "CANCELLED", "ATTENDED"] as const;
@@ -15,10 +15,9 @@ const STATUSES = ["PENDING", "CONFIRMED", "CANCELLED", "ATTENDED"] as const;
  * 依赖当前会话身份，匿名访问和角色限制由下方分支处理。
  */
 export async function GET(request: NextRequest) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchantRead();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const params = request.nextUrl.searchParams;
   const classId = params.get("classId");

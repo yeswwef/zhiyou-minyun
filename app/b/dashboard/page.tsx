@@ -22,6 +22,8 @@ type Dashboard = {
     orderTotal: number;
     orderByStatus: { PENDING: number; PAID: number; VERIFIED: number; CANCELLED: number };
     revenueYuan: number;
+    refundCount: number;
+    refundAmountYuan: number;
     enrollmentTotal: number;
     enrollmentPending: number;
     workTotal: number;
@@ -32,6 +34,18 @@ type Dashboard = {
     tiers: Array<{ label: string; count: number }>;
     categories: Array<{ label: string; count: number }>;
     topBuyers: Array<{ name: string; orders: number; amountYuan: number }>;
+  };
+  reviews: {
+    count: number;
+    average: number;
+    items: Array<{
+      id: string;
+      rating: number;
+      content: string;
+      createdAt: string;
+      productTitle: string;
+      buyerName: string;
+    }>;
   };
 };
 
@@ -50,6 +64,7 @@ export default function MerchantDashboardPage() {
   const [error, setError] = useState("");
   const [merchantStatus, setMerchantStatus] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string | null>(null);
+  const [reviewFilter, setReviewFilter] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -86,7 +101,9 @@ export default function MerchantDashboardPage() {
     return <div className="admin-panel py-12 text-center text-sm text-stone-500">正在加载看板数据……</div>;
   }
 
-  const { summary, trend, profile } = data;
+  const { summary, trend, profile, reviews } = data;
+  const reviewProducts = [...new Set(reviews.items.map((item) => item.productTitle))];
+  const visibleReviews = reviewFilter ? reviews.items.filter((item) => item.productTitle === reviewFilter) : reviews.items;
   const maxCategory = Math.max(1, ...profile.categories.map((item) => item.count));
   const maxTier = Math.max(1, ...profile.tiers.map((item) => item.count));
   const maxValue = Math.max(1, ...trend.flatMap((day) => [day.orders, day.enrollments]));
@@ -115,7 +132,7 @@ export default function MerchantDashboardPage() {
       label: "订单总数",
       value: summary.orderTotal,
       suffix: "单",
-      hint: `待支付 ${summary.orderByStatus.PENDING}`,
+      hint: `待支付 ${summary.orderByStatus.PENDING} · 已退款 ${summary.refundCount}`,
       icon: ReceiptText,
       tone: "red",
     },
@@ -123,7 +140,7 @@ export default function MerchantDashboardPage() {
       label: "成交额",
       value: `¥${summary.revenueYuan.toLocaleString("zh-CN")}`,
       suffix: "",
-      hint: `已核销 ${summary.orderByStatus.VERIFIED}`,
+      hint: `已核销 ${summary.orderByStatus.VERIFIED} · 退款 ¥${summary.refundAmountYuan.toLocaleString("zh-CN")}`,
       icon: Wallet,
       tone: "amber",
     },
@@ -153,8 +170,11 @@ export default function MerchantDashboardPage() {
         </div>
       )}
       {merchantStatus === "REJECTED" && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          入驻审核未通过：{rejectReason || "请补充店铺资料后重新提交"}。请前往「账户设置」完善资料，平台会重新审核。
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <span>入驻审核未通过：{rejectReason || "请补充店铺资料后重新提交"}</span>
+          <Link href="/b/settings" className="rounded bg-[#b84434] px-3 py-1.5 text-white">
+            去账户设置完善并重新提交
+          </Link>
         </div>
       )}
       <div className="admin-page-head">
@@ -313,6 +333,51 @@ export default function MerchantDashboardPage() {
           )}
         </section>
       </div>
+
+      <section className="admin-panel mt-5">
+        <div className="admin-panel-heading">
+          <div><p>CUSTOMER REVIEWS</p><h2>客户评价</h2></div>
+          <div className="flex flex-wrap items-center gap-2">
+            {reviews.count > 0 && (
+              <span className="admin-panel-total">
+                平均 {reviews.average.toFixed(1)} 分 · {reviews.count} 条
+              </span>
+            )}
+            {reviewProducts.length > 1 && (
+              <select
+                className="input max-w-48 py-1.5 text-xs"
+                value={reviewFilter}
+                onChange={(event) => setReviewFilter(event.target.value)}
+                aria-label="按商品筛选评价"
+              >
+                <option value="">全部商品</option>
+                {reviewProducts.map((title) => (
+                  <option key={title} value={title}>{title}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+        {reviews.items.length ? (
+          <div className="grid max-h-[420px] gap-3 overflow-y-auto pr-1 md:grid-cols-2">
+            {visibleReviews.map((review) => (
+              <div key={review.id} className="rounded-lg border border-stone-200 bg-white p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{review.buyerName}</span>
+                  <span className="text-amber-500">
+                    {"★".repeat(review.rating)}
+                    <span className="text-stone-300">{"☆".repeat(5 - review.rating)}</span>
+                  </span>
+                </div>
+                <p className="mt-1 text-stone-400">{review.productTitle} · {new Date(review.createdAt).toLocaleDateString("zh-CN")}</p>
+                <p className="mt-2 leading-6 text-stone-600">{review.content}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="admin-empty-row">还没有客户评价，游客在商品详情页评价后会展示在这里。</p>
+        )}
+      </section>
     </div>
   );
 }

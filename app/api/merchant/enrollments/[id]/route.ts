@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { enrollmentInclude, toEnrollmentDto } from "@/features/merchant/data";
 
 const ALLOWED = ["CONFIRMED", "CANCELLED", "ATTENDED"] as const;
@@ -14,10 +14,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const enrollment = await prisma.classEnrollment.findFirst({

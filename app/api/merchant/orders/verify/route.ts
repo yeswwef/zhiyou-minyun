@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { orderInclude, toMerchantOrderDto } from "@/features/merchant/data";
 
 /**
@@ -12,14 +12,13 @@ import { orderInclude, toMerchantOrderDto } from "@/features/merchant/data";
  * 只有「已支付」的订单、且核销码属于本商户，才能核销成功。
  */
 export async function POST(request: NextRequest) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const body = await request.json().catch(() => null);
   const code = String(body?.code ?? "").trim();
-  if (!/^\d{4,8}$/.test(code)) {
+  if (!/^\d{6}$/.test(code)) {
     return NextResponse.json({ ok: false, error: "请让顾客出示 6 位核销码" }, { status: 400 });
   }
 

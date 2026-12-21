@@ -4,17 +4,21 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant, guardMerchantRead } from "@/lib/roles";
 import { productCategoryLabel, type ProductCategoryValue } from "@/features/merchant/types";
+
+/** 以本地日期生成 YYYY-MM-DD 键，避免 UTC 换算把凌晨订单归到前一天。 */
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 /** 商户经营 / 客流看板 */
 export async function GET() {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchantRead();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
-  const [products, orders, enrollments, works, classes] = await Promise.all([
+  const [products, orders, enrollments, works, classes, reviews, reviewStats] = await Promise.all([
     prisma.product.findMany({
       where: { merchantId: userId },
       select: { id: true, status: true },
@@ -24,6 +28,7 @@ export async function GET() {
       select: {
         amount: true,
         status: true,
+        refundStatus: true,
         quantity: true,
         createdAt: true,
         buyer: { select: { id: true, username: true, nickname: true } },
@@ -37,14 +42,34 @@ export async function GET() {
     }),
     prisma.studioWork.count({ where: { merchantId: userId } }),
     prisma.experienceClass.count({ where: { merchantId: userId } }),
+    prisma.review.findMany({
+      where: { merchantId: userId, hidden: false },
+      include: {
+        product: { select: { title: true } },
+        user: { select: { username: true, nickname: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.review.aggregate({
+      where: { merchantId: userId, hidden: false },
+      _avg: { rating: true },
+      _count: { _all: true },
+    }),
   ]);
 
   const byStatus = { PENDING: 0, PAID: 0, VERIFIED: 0, CANCELLED: 0 };
   let revenue = 0;
+  let refundCount = 0;
+  let refundAmount = 0;
   for (const order of orders) {
     byStatus[order.status] += 1;
     if (order.status === "PAID" || order.status === "VERIFIED") {
       revenue += order.amount;
+    }
+    if (order.refundStatus === "APPROVED") {
+      refundCount += 1;
+      refundAmount += order.amount;
     }
   }
 
@@ -55,7 +80,7 @@ export async function GET() {
     day.setHours(0, 0, 0, 0);
     day.setDate(day.getDate() - i);
     days.push({
-      key: day.toISOString().slice(0, 10),
+      key: localDateKey(day),
       label: `${day.getMonth() + 1}/${day.getDate()}`,
       orders: 0,
       revenue: 0,
@@ -65,14 +90,14 @@ export async function GET() {
   const dayIndex = new Map(days.map((day) => [day.key, day]));
 
   for (const order of orders) {
-    const key = order.createdAt.toISOString().slice(0, 10);
+    const key = localDateKey(order.createdAt);
     const day = dayIndex.get(key);
     if (!day) continue;
     day.orders += 1;
     if (order.status === "PAID" || order.status === "VERIFIED") day.revenue += order.amount;
   }
   for (const enrollment of enrollments) {
-    const key = enrollment.createdAt.toISOString().slice(0, 10);
+    const key = localDateKey(enrollment.createdAt);
     const day = dayIndex.get(key);
     if (day) day.enrollments += 1;
   }
@@ -127,6 +152,8 @@ export async function GET() {
       orderTotal: orders.length,
       orderByStatus: byStatus,
       revenueYuan: Number((revenue / 100).toFixed(2)),
+      refundCount,
+      refundAmountYuan: Number((refundAmount / 100).toFixed(2)),
       enrollmentTotal: enrollments.length,
       enrollmentPending: enrollments.filter((item) => item.status === "PENDING").length,
       workTotal: works,
@@ -139,5 +166,17 @@ export async function GET() {
       enrollments: day.enrollments,
     })),
     profile: { tiers, categories, topBuyers },
+    reviews: {
+      count: reviewStats._count._all,
+      average: Number((reviewStats._avg.rating ?? 0).toFixed(1)),
+      items: reviews.map((review) => ({
+        id: review.id,
+        rating: review.rating,
+        content: review.content,
+        createdAt: review.createdAt.toISOString(),
+        productTitle: review.product.title,
+        buyerName: review.user.nickname || review.user.username,
+      })),
+    },
   });
 }

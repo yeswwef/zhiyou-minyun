@@ -85,6 +85,7 @@ export function toOrderDto(order: OrderRecord): OrderDto {
     verifiedAt: order.verifiedAt?.toISOString() ?? null,
     refundStatus: (order.refundStatus as OrderDto["refundStatus"]) ?? "NONE",
     refundReason: order.refundReason,
+    refundRejectReason: order.refundRejectReason,
     refundedAt: order.refundedAt?.toISOString() ?? null,
     review: order.review
       ? {
@@ -117,6 +118,7 @@ export function toMerchantOrderDto(order: OrderRecord): MerchantOrderDto {
     verifiedAt: dto.verifiedAt,
     refundStatus: dto.refundStatus,
     refundReason: dto.refundReason,
+    refundRejectReason: dto.refundRejectReason,
     refundedAt: dto.refundedAt,
     review: dto.review,
     createdAt: dto.createdAt,

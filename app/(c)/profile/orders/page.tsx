@@ -26,6 +26,8 @@ export default function MyOrdersPage() {
   const [reviewFor, setReviewFor] = useState<OrderDto | null>(null);
   const [rating, setRating] = useState(5);
   const [content, setContent] = useState("");
+  const [refundFor, setRefundFor] = useState<OrderDto | null>(null);
+  const [refundReason, setRefundReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -60,16 +62,31 @@ export default function MyOrdersPage() {
     load();
   }
 
-  /** 申请退款：仅已支付且未核销的订单可申请。 */
-  async function applyRefund(order: OrderDto) {
-    if (!window.confirm("确认申请退款？商户同意后退款并取消订单。")) return;
-    const response = await fetch(`/api/orders/${order.id}`, {
+  /** 打开退款申请弹窗（退款原因选填）。 */
+  function openRefund(order: OrderDto) {
+    setRefundFor(order);
+    setRefundReason("");
+    setMessage("");
+  }
+
+  /** 提交退款申请：原因可留空，提交后等待商户处理。 */
+  async function submitRefund() {
+    if (!refundFor) return;
+    setBusy(true);
+    const response = await fetch(`/api/orders/${refundFor.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "refund" }),
+      body: JSON.stringify({ action: "refund", reason: refundReason.trim() }),
     });
     const payload = await response.json();
-    setMessage(payload.error ?? "退款申请已提交，等待商户处理");
+    setBusy(false);
+    if (!response.ok) {
+      setMessage(payload.error ?? "申请退款失败");
+      return;
+    }
+    setMessage("退款申请已提交，等待商户处理");
+    setRefundFor(null);
+    setRefundReason("");
     load();
   }
 
@@ -148,6 +165,9 @@ export default function MyOrdersPage() {
                     </span>
                   )}
                 </div>
+                {order.refundStatus === "REJECTED" && order.refundRejectReason && (
+                  <p className="w-full text-[11px] text-stone-500">退款驳回原因：{order.refundRejectReason}</p>
+                )}
                 {order.status === "PAID" && (
                   <div className="rounded bg-brand-soft px-2 py-1 text-xs text-brand">
                     核销码 <span className="font-mono">{order.verifyCode}</span>
@@ -167,9 +187,9 @@ export default function MyOrdersPage() {
                       </button>
                     </>
                   )}
-                  {order.status === "PAID" && order.refundStatus === "NONE" && (
-                    <button className="btn-ghost py-1.5 text-xs" onClick={() => applyRefund(order)}>
-                      申请退款
+                  {order.status === "PAID" && (order.refundStatus === "NONE" || order.refundStatus === "REJECTED") && (
+                    <button className="btn-ghost py-1.5 text-xs" onClick={() => openRefund(order)}>
+                      {order.refundStatus === "REJECTED" ? "重新申请退款" : "申请退款"}
                     </button>
                   )}
                   {(order.status === "PAID" || order.status === "VERIFIED") && !order.review && (
@@ -197,6 +217,38 @@ export default function MyOrdersPage() {
           <div className="profile-empty">还没有订单，去商城看看有什么喜欢的吧。</div>
         )}
       </div>
+
+      {refundFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <h2 className="text-base font-semibold">申请退款</h2>
+            <p className="mt-1 text-xs text-stone-500">
+              订单「{refundFor.product.title}」· {formatPrice(refundFor.amount)}。商户同意后退款并取消订单。
+            </p>
+            {refundFor.refundStatus === "REJECTED" && refundFor.refundRejectReason && (
+              <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-xs text-amber-700">上次驳回原因：{refundFor.refundRejectReason}</p>
+            )}
+            <label className="mt-4 block text-xs text-stone-500">
+              退款原因（选填）
+              <textarea
+                className="mt-1 h-24 w-full resize-none rounded-lg border border-stone-200 p-3 text-sm text-stone-700 outline-none focus:border-brand"
+                value={refundReason}
+                onChange={(event) => setRefundReason(event.target.value)}
+                placeholder="例如：行程变更、重复下单、暂时不需要了……"
+                maxLength={200}
+              />
+            </label>
+            <div className="mt-4 flex justify-end gap-2">
+              <button className="btn-ghost py-1.5 text-xs" onClick={() => setRefundFor(null)} disabled={busy}>
+                取消
+              </button>
+              <button className="btn py-1.5 text-xs" onClick={submitRefund} disabled={busy}>
+                {busy ? "提交中……" : "确认申请退款"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {reviewFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">

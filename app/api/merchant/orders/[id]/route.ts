@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { orderInclude, toMerchantOrderDto } from "@/features/merchant/data";
 
 /**
@@ -15,10 +15,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const order = await prisma.order.findFirst({
@@ -60,15 +59,19 @@ export async function PATCH(
         });
         return tx.order.update({
           where: { id },
-          data: { status: "CANCELLED", refundStatus: "APPROVED", refundedAt: new Date() },
+          data: { status: "CANCELLED", refundStatus: "APPROVED", refundedAt: new Date(), refundRejectReason: null },
           include: orderInclude,
         });
       });
       return NextResponse.json({ ok: true, item: toMerchantOrderDto(updated) });
     }
+    const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 200) : "";
     const updated = await prisma.order.update({
       where: { id },
-      data: { refundStatus: "REJECTED" },
+      data: {
+        refundStatus: "REJECTED",
+        refundRejectReason: reason || "商户暂未通过退款申请，可联系店铺了解详情",
+      },
       include: orderInclude,
     });
     return NextResponse.json({ ok: true, item: toMerchantOrderDto(updated) });

@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionUserId } from "@/lib/auth";
+import { guardMerchant } from "@/lib/roles";
 import { experienceClassInclude, toExperienceClassDto } from "@/features/merchant/data";
 
 /**
@@ -16,10 +16,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const existing = await prisma.experienceClass.findFirst({
@@ -77,10 +76,9 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getSessionUserId();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
-  }
+  const guard = await guardMerchant();
+  if (!guard.ok) return guard.response;
+  const userId = guard.userId;
 
   const { id } = await params;
   const existing = await prisma.experienceClass.findFirst({
@@ -89,6 +87,15 @@ export async function DELETE(
   });
   if (!existing) {
     return NextResponse.json({ ok: false, error: "课程不存在" }, { status: 404 });
+  }
+
+  // 已有报名记录的课程不删除，保留报名历史，可改为下架。
+  const enrollmentCount = await prisma.classEnrollment.count({ where: { classId: id } });
+  if (enrollmentCount > 0) {
+    return NextResponse.json(
+      { ok: false, error: `该课程已有 ${enrollmentCount} 条报名记录，不能删除，请改为下架` },
+      { status: 400 },
+    );
   }
 
   await prisma.experienceClass.delete({ where: { id } });

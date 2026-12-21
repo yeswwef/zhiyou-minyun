@@ -69,10 +69,11 @@ export async function PATCH(
     if (order.refundStatus === "REQUESTED") {
       return NextResponse.json({ ok: false, error: "退款申请已提交，请等待商户处理" }, { status: 400 });
     }
+    // 首次申请或被驳回后均可重新申请；重新申请会清空上次驳回原因。
     const reason = String(body?.reason ?? "").trim().slice(0, 200);
     const updated = await prisma.order.update({
       where: { id },
-      data: { refundStatus: "REQUESTED", refundReason: reason || null },
+      data: { refundStatus: "REQUESTED", refundReason: reason || null, refundRejectReason: null },
       include: orderInclude,
     });
     return NextResponse.json({ ok: true, item: toOrderDto(updated) });

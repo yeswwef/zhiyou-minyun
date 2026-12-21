@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock3, Search, ShieldCheck, TicketCheck, Users } from "lucide-react";
 
 type Booking = { id: string; bookingNo: string; verifyCode: string; status: string; quantity: number; contactName: string; contactPhone: string; createdAt: string; user: { username: string; nickname: string | null }; slot: { startAt: string; ticketItem: { title: string; venue: { name: string } } } };
@@ -20,12 +20,35 @@ export default function AdminBookingsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
   /**
    * 重新读取本页展示的数据并更新状态。
    * 接口协作：/api/admin/bookings。
    */
-  async function load() { const payload = await fetch("/api/admin/bookings").then((response) => response.json()); setItems(payload.data ?? []); }
-  useEffect(() => { fetch("/api/admin/bookings").then((response) => response.json()).then((payload) => setItems(payload.data ?? [])); }, []);
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/bookings");
+      if (response.status === 401) {
+        window.location.href = "/login?endpoint=ticket&next=/admin/bookings";
+        return;
+      }
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "预约数据加载失败");
+      setItems(payload.data ?? []);
+      setLoadError("");
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "预约数据加载失败，请刷新重试");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
   /**
    * 提交用户提供的核销码并显示核销结果。
@@ -48,6 +71,13 @@ export default function AdminBookingsPage() {
   return (
     <div className="admin-page">
       <div className="admin-page-head"><div><p>BOOKING VERIFICATION</p><h1>预约与核销</h1><span>统一查询游客预约记录，完成现场核验与状态流转。</span></div><div className="admin-date"><ShieldCheck size={16}/>核销接口运行正常</div></div>
+
+      {loadError && (
+        <div className="mb-5 flex items-center justify-between rounded-lg border border-[#f0d9d3] bg-[#fbeceb] px-4 py-3 text-xs text-[#a3483b]">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="rounded bg-[#25332f] px-3 py-1.5 text-white">重新加载</button>
+        </div>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
         <form onSubmit={verify} className="admin-verify-card">
@@ -72,7 +102,7 @@ export default function AdminBookingsPage() {
             <thead><tr><th>预约项目</th><th>游客与联系人</th><th>预约时段</th><th>人数</th><th>核销方式</th><th>状态</th></tr></thead>
             <tbody>{filtered.map((item) => <tr key={item.id}><td><b>{item.slot.ticketItem.title}</b><small>{item.slot.ticketItem.venue.name}<br/>{item.bookingNo}</small></td><td>{item.user.nickname || item.user.username}<small>{item.contactName} · {item.contactPhone}</small></td><td>{new Date(item.slot.startAt).toLocaleString("zh-CN")}</td><td>{item.quantity}</td><td><small>顾客到店出示核销码</small></td><td><span className={`admin-booking-status ${item.status.toLowerCase()}`}>{item.status === "VERIFIED" && <CheckCircle2 size={12}/>} {labels[item.status] ?? item.status}</span></td></tr>)}</tbody>
           </table>
-          {!filtered.length && <p className="py-16 text-center text-xs text-[#9c948b]">没有符合条件的预约记录</p>}
+          {loading ? <p className="py-16 text-center text-xs text-[#9c948b]">正在加载预约记录……</p> : !filtered.length && <p className="py-16 text-center text-xs text-[#9c948b]">没有符合条件的预约记录</p>}
         </div>
       </section>
     </div>
